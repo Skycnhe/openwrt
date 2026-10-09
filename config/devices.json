@@ -1,0 +1,11 @@
+{
+  "q30pro": {
+    "name": "JCG Q30 PRO",
+    "official": {"target": "mediatek/filogic", "profile": "jcg_q30-pro", "arch": "aarch64_cortex-a53"},
+    "hanwckf": {"target": "mediatek/mt7981", "profile": "jcg_q30", "arch": "aarch64_cortex-a53", "defconfig": "defconfig/mt7981-ax3000.config"}
+  },
+  "ac2100": {
+    "name": "红米 AC2100",
+    "official": {"target": "ramips/mt7621", "profile": "xiaomi_redmi-router-ac2100", "arch": "mipsel_24kc"}
+  }
+}
