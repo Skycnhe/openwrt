@@ -1,0 +1,17 @@
+{
+  "_说明": "勾选项 → 软件包。only 表示只有这些源里有（其他源自动跳过并在发布说明里提示）；dnsmasq_full 表示需要把 dnsmasq 换成 dnsmasq-full；feeds 是官方 OpenWrt 源码编译时额外添加的软件源",
+  "openclash": {"name": "OpenClash", "packages": ["luci-app-openclash"], "dnsmasq_full": true,
+                "feeds": ["src-git openclash https://github.com/vernesong/OpenClash.git;master"]},
+  "passwall": {"name": "PassWall", "packages": ["luci-app-passwall"], "dnsmasq_full": true,
+               "feeds": ["src-git passwall_packages https://github.com/xiaorouji/openwrt-passwall-packages.git;main",
+                         "src-git passwall https://github.com/xiaorouji/openwrt-passwall.git;main"]},
+  "homeproxy": {"name": "HomeProxy", "packages": ["luci-app-homeproxy"], "only": ["immortalwrt"]},
+  "ddns_go": {"name": "DDNS-Go", "packages": ["luci-app-ddns-go"], "only": ["immortalwrt"]},
+  "ttyd": {"name": "网页终端 ttyd", "packages": ["luci-app-ttyd"]},
+  "upnp": {"name": "UPnP", "packages": ["luci-app-upnp"]},
+  "sqm": {"name": "SQM 智能限速", "packages": ["luci-app-sqm"]},
+  "wol": {"name": "网络唤醒", "packages": ["luci-app-wol"]},
+  "zerotier": {"name": "ZeroTier", "packages": ["luci-app-zerotier"], "only": ["immortalwrt", "hanwckf"]},
+  "nlbwmon": {"name": "流量统计 nlbwmon", "packages": ["luci-app-nlbwmon"]},
+  "argon": {"name": "Argon 主题", "packages": ["luci-theme-argon", "luci-app-argon-config"], "only": ["immortalwrt", "hanwckf"]}
+}
