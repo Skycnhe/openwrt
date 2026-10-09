@@ -15,8 +15,9 @@
 | 设备 | 全部 / JCG Q30 PRO / 红米 AC2100（两台并行编译） |
 | 源码 / 版本 | ImmortalWrt 24.10、25.12，OpenWrt 24.10、25.12（自动用该分支最新正式版）；hanwckf MT798x 21.02（仅 Q30 PRO） |
 | 编译方式 | **快速打包**：用官方 ImageBuilder 组装，约 10 分钟，插件只能用软件源里有的；**源码编译**：完整编译，约 2~3 小时，可以加第三方源 |
-| 插件 | OpenClash、PassWall、HomeProxy、SmartDNS、DDNS-Go、frp、ZeroTier、ttyd、UPnP、SQM、网络唤醒、nlbwmon、mwan3 多线、定时重启、微信推送、Argon 主题；自动加中文语言包 |
-| IPTV | udpxy、msd_lite、rtp2httpd（组播转 HTTP）+ omcproxy 组播代理；udpxy 首次启动自动开启在 4022 端口 |
+| 插件 | OpenClash、PassWall、HomeProxy、SmartDNS、DDNS-Go、frp、ZeroTier、ttyd、UPnP、SQM、mwan3 多线、定时重启、微信推送、Argon 主题；自动加中文语言包 |
+| IPTV | udpxy、msd_lite、rtp2httpd、omcproxy 各自单独勾选；勾了 udpxy 首次启动自动开启在 4022 端口 |
+| 选项上限 | GitHub 最多 25 个选项，网络唤醒、流量统计等没列出的插件填到「其他软件包」，如 `luci-app-wol luci-app-nlbwmon` |
 | ACC 网络加速 | BBR 拥塞控制 + 软件 / 硬件流量分载 + 全锥形 NAT（全锥形需要 ImmortalWrt） |
 | 其他软件包 | 空格分隔，例如 `luci-app-frpc kmod-tun`；`-包名` 表示移除 |
 | 固件内软件源 | 中科大 USTC / 南京大学 NJU / 官方源（刷好后 opkg、apk 装软件走这里） |
