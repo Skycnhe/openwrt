@@ -12,7 +12,7 @@ E = os.environ.get
 FLASH = {
     ("q30pro", "official"): [
         "已经是 OpenWrt / ImmortalWrt 官方 UBI 布局：后台「备份/升级」直接上传 `*-squashfs-sysupgrade.itb`",
-        "从原厂第一次刷要拆机接串口（TTL 115200）：先刷 `*-bl31-uboot.fip`，再刷 `*-preloader.bin`，U-Boot 会从 TFTP 192.168.1.254 加载 `*-initramfs-recovery.itb`，进系统后升级 `*-sysupgrade.itb`（见 OpenWrt Wiki JCG Q30 Pro 页）",
+        "从原厂第一次刷要拆机接串口（TTL 115200）：先刷 `*-bl31-uboot.fip`，再刷 `*-preloader.bin`，U-Boot 会从 TFTP 192.168.1.254 加载 `*-initramfs-recovery.itb`（快速打包不生成这个文件，到官网固件下载页取同版本的），进系统后升级 `*-sysupgrade.itb`（见 OpenWrt Wiki JCG Q30 Pro 页）",
         "官方源没有 Q30 PRO 的 .bin 固件；需要 .bin 请选 hanwckf MT798x",
     ],
     ("q30pro", "hanwckf"): [
