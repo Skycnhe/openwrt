@@ -90,12 +90,35 @@
       "hanwckf"
     ]
   },
-  "iptv": {
-    "name": "IPTV（udpxy、msd_lite、rtp2httpd、omcproxy）",
+  "udpxy": {
+    "name": "IPTV：udpxy 组播转 HTTP",
     "packages": [
-      "luci-app-udpxy",
-      "luci-app-msd_lite",
-      "luci-app-rtp2httpd",
+      "luci-app-udpxy"
+    ]
+  },
+  "msd_lite": {
+    "name": "IPTV：msd_lite 组播转 HTTP",
+    "packages": [
+      "luci-app-msd_lite"
+    ],
+    "only": [
+      "immortalwrt",
+      "hanwckf"
+    ]
+  },
+  "rtp2httpd": {
+    "name": "IPTV：rtp2httpd 组播转 HTTP",
+    "packages": [
+      "luci-app-rtp2httpd"
+    ],
+    "only": [
+      "immortalwrt",
+      "hanwckf"
+    ]
+  },
+  "omcproxy": {
+    "name": "IPTV：omcproxy 组播代理",
+    "packages": [
       "luci-app-omcproxy"
     ]
   },
