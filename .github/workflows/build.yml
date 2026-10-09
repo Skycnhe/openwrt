@@ -34,6 +34,13 @@ on:
       zerotier: {description: "插件：ZeroTier（仅 ImmortalWrt）", type: boolean, default: false}
       nlbwmon: {description: "插件：流量统计 nlbwmon", type: boolean, default: false}
       argon: {description: "插件：Argon 主题（仅 ImmortalWrt）", type: boolean, default: true}
+      iptv: {description: "插件：IPTV（udpxy、msd_lite、rtp2httpd、组播代理）", type: boolean, default: false}
+      acc: {description: "插件：ACC 网络加速（BBR + 流量分载 + 全锥形 NAT）", type: boolean, default: true}
+      smartdns: {description: "插件：SmartDNS", type: boolean, default: false}
+      frpc: {description: "插件：frp 内网穿透", type: boolean, default: false}
+      mwan3: {description: "插件：多线负载均衡 mwan3", type: boolean, default: false}
+      autoreboot: {description: "插件：定时重启（仅 ImmortalWrt）", type: boolean, default: false}
+      wechatpush: {description: "插件：微信推送（仅 ImmortalWrt）", type: boolean, default: false}
       extra:
         description: "其他软件包（空格分隔，-包名 表示移除）"
         type: string
@@ -108,6 +115,13 @@ jobs:
           PLUGIN_ZEROTIER: ${{ inputs.zerotier }}
           PLUGIN_NLBWMON: ${{ inputs.nlbwmon }}
           PLUGIN_ARGON: ${{ inputs.argon }}
+          PLUGIN_IPTV: ${{ inputs.iptv }}
+          PLUGIN_ACC: ${{ inputs.acc }}
+          PLUGIN_SMARTDNS: ${{ inputs.smartdns }}
+          PLUGIN_FRPC: ${{ inputs.frpc }}
+          PLUGIN_MWAN3: ${{ inputs.mwan3 }}
+          PLUGIN_AUTOREBOOT: ${{ inputs.autoreboot }}
+          PLUGIN_WECHATPUSH: ${{ inputs.wechatpush }}
         run: python3 scripts/prep.py
       - id: dup
         name: 定时任务：已编译过这个版本就跳过
@@ -176,7 +190,11 @@ jobs:
           WIFI_SSID: ${{ secrets.WIFI_SSID }}
           WIFI_KEY: ${{ secrets.WIFI_KEY }}
           HOSTNAME_SET: ${{ vars.ROUTER_HOSTNAME }}
-        run: sh scripts/files.sh "$W/files"
+          PLUGINS: ${{ needs.prep.outputs.plugins }}
+        run: |
+          case " $PLUGINS " in *" acc "*) export ACC=1 ;; esac
+          case " $PLUGINS " in *" iptv "*) export IPTV=1 ;; esac
+          sh scripts/files.sh "$W/files"
 
       - name: 快速打包（ImageBuilder）
         if: env.MODE == 'imagebuilder'
