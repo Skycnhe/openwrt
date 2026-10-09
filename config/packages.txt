@@ -1,0 +1,11 @@
+# 每台设备都会装的基础包，一行一个；以 - 开头表示移除默认包
+# 插件请在 Actions 运行页面勾选，或填到「其他软件包」里
+luci
+luci-compat
+luci-i18n-base-zh-cn
+luci-i18n-firewall-zh-cn
+luci-app-package-manager
+luci-proto-wireguard
+curl
+htop
+nano
