@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""生成 Release 说明。用法：notes.py <固件目录>，参数从环境变量读取"""
+import json
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEVICES = json.load(open(os.path.join(ROOT, "config/devices.json"), encoding="utf-8"))
+PLUGINS = json.load(open(os.path.join(ROOT, "config/plugins.json"), encoding="utf-8"))
+E = os.environ.get
+
+FLASH = {
+    ("q30pro", "official"): [
+        "已经是 OpenWrt / ImmortalWrt 官方 UBI 布局：后台「备份/升级」直接上传 `*-squashfs-sysupgrade.itb`",
+        "从原厂第一次刷要拆机接串口（TTL 115200）：先刷 `*-bl31-uboot.fip`，再刷 `*-preloader.bin`，U-Boot 会从 TFTP 192.168.1.254 加载 `*-initramfs-recovery.itb`，进系统后升级 `*-sysupgrade.itb`（见 OpenWrt Wiki JCG Q30 Pro 页）",
+        "官方源没有 Q30 PRO 的 .bin 固件；需要 .bin 请选 hanwckf MT798x",
+    ],
+    ("q30pro", "hanwckf"): [
+        "需要 hanwckf U-Boot：按住 Reset 通电进 U-Boot 网页（192.168.1.1），上传 `*-squashfs-factory.bin`",
+        "已经在用 hanwckf 系固件：后台直接升级 `*-squashfs-sysupgrade.bin`",
+    ],
+    ("ac2100", "official"): [
+        "已经是 OpenWrt / ImmortalWrt：后台直接升级 `*-squashfs-sysupgrade.bin`",
+        "从原厂第一次刷：用 `*-squashfs-kernel1.bin` 和 `*-squashfs-rootfs0.bin`（按 OpenWrt Wiki 的漏洞刷机方法）",
+    ],
+}
+
+
+def main():
+    fw = sys.argv[1]
+    proj = E("PROJ", "")
+    flavor = "hanwckf" if proj == "hanwckf" else "official"
+    built, warns = [], []
+    for d in sorted(os.listdir(fw)):
+        key = d.replace("firmware-", "")
+        built.append(key)
+        w = os.path.join(fw, d, "warnings.md")
+        if os.path.isfile(w):
+            for line in open(w, encoding="utf-8"):
+                if line.strip() and line not in warns:
+                    warns.append(line)
+    plugins = [PLUGINS[k]["name"] for k in E("PLUGINS", "").split() if k in PLUGINS]
+    out = [f"## {E('LABEL', '')}", ""]
+    out.append(f"- 设备：{'、'.join(DEVICES[k]['name'] for k in built if k in DEVICES)}")
+    out.append(f"- 方式：{'快速打包（ImageBuilder）' if E('MODE') == 'imagebuilder' else '源码编译'}")
+    out.append(f"- 插件：{'、'.join(plugins) or '无'}")
+    if E("EXTRA"):
+        out.append(f"- 其他软件包：`{E('EXTRA')}`")
+    out.append(f"- 后台：http://{E('LAN_IP', '192.168.1.1')}　用户 root")
+    out.append(f"- 软件源：{E('MIRROR_NAME', '')}")
+    if E("BUILD_RESULT") == "failure":
+        out.append("- ⚠️ 有设备编译失败，日志在本次 Actions 运行的附件里")
+    if E("NOTES"):
+        out.append(f"- 说明：{E('NOTES')}")
+    if warns:
+        out += ["", "### 已跳过的软件包", ""] + [w.rstrip() for w in warns]
+    out += ["", "### 刷机", ""]
+    for k in built:
+        lines = FLASH.get((k, flavor), [])
+        if lines:
+            out.append(f"- **{DEVICES[k]['name']}**")
+            out += [f"  - {line}" for line in lines]
+    out += ["", "刷机前请确认固件文件名里的型号与你的设备一致；校验值见 `sha256sums.txt`。"]
+    print("\n".join(out))
+
+
+if __name__ == "__main__":
+    main()
