@@ -30,11 +30,12 @@ on:
       ttyd: {description: "插件：网页终端 ttyd", type: boolean, default: true}
       upnp: {description: "插件：UPnP", type: boolean, default: true}
       sqm: {description: "插件：SQM 智能限速", type: boolean, default: false}
-      wol: {description: "插件：网络唤醒", type: boolean, default: false}
       zerotier: {description: "插件：ZeroTier（仅 ImmortalWrt）", type: boolean, default: false}
-      nlbwmon: {description: "插件：流量统计 nlbwmon", type: boolean, default: false}
       argon: {description: "插件：Argon 主题（仅 ImmortalWrt）", type: boolean, default: true}
-      iptv: {description: "插件：IPTV（udpxy、msd_lite、rtp2httpd、组播代理）", type: boolean, default: false}
+      udpxy: {description: "IPTV：udpxy 组播转 HTTP", type: boolean, default: false}
+      msd_lite: {description: "IPTV：msd_lite 组播转 HTTP（仅 ImmortalWrt）", type: boolean, default: false}
+      rtp2httpd: {description: "IPTV：rtp2httpd 组播转 HTTP（仅 ImmortalWrt）", type: boolean, default: false}
+      omcproxy: {description: "IPTV：omcproxy 组播代理", type: boolean, default: false}
       acc: {description: "插件：ACC 网络加速（BBR + 流量分载 + 全锥形 NAT）", type: boolean, default: true}
       smartdns: {description: "插件：SmartDNS", type: boolean, default: false}
       frpc: {description: "插件：frp 内网穿透", type: boolean, default: false}
@@ -54,10 +55,6 @@ on:
         description: "后台地址 LAN IP"
         type: string
         default: "192.168.1.1"
-      publish:
-        description: "发布到 Releases"
-        type: boolean
-        default: true
   schedule:
     - cron: "0 20 * * 5"   # 每周六 04:00（北京时间），上游出新版才编译
 
@@ -102,7 +99,6 @@ jobs:
           IN_MODE: ${{ inputs.mode }}
           IN_MIRROR: ${{ inputs.mirror }}
           IN_LAN_IP: ${{ inputs.lan_ip }}
-          IN_PUBLISH: ${{ inputs.publish }}
           IN_EXTRA: ${{ inputs.extra }}
           PLUGIN_OPENCLASH: ${{ inputs.openclash }}
           PLUGIN_PASSWALL: ${{ inputs.passwall }}
@@ -111,11 +107,12 @@ jobs:
           PLUGIN_TTYD: ${{ inputs.ttyd }}
           PLUGIN_UPNP: ${{ inputs.upnp }}
           PLUGIN_SQM: ${{ inputs.sqm }}
-          PLUGIN_WOL: ${{ inputs.wol }}
           PLUGIN_ZEROTIER: ${{ inputs.zerotier }}
-          PLUGIN_NLBWMON: ${{ inputs.nlbwmon }}
           PLUGIN_ARGON: ${{ inputs.argon }}
-          PLUGIN_IPTV: ${{ inputs.iptv }}
+          PLUGIN_UDPXY: ${{ inputs.udpxy }}
+          PLUGIN_MSD_LITE: ${{ inputs.msd_lite }}
+          PLUGIN_RTP2HTTPD: ${{ inputs.rtp2httpd }}
+          PLUGIN_OMCPROXY: ${{ inputs.omcproxy }}
           PLUGIN_ACC: ${{ inputs.acc }}
           PLUGIN_SMARTDNS: ${{ inputs.smartdns }}
           PLUGIN_FRPC: ${{ inputs.frpc }}
@@ -193,7 +190,7 @@ jobs:
           PLUGINS: ${{ needs.prep.outputs.plugins }}
         run: |
           case " $PLUGINS " in *" acc "*) export ACC=1 ;; esac
-          case " $PLUGINS " in *" iptv "*) export IPTV=1 ;; esac
+          case " $PLUGINS " in *" udpxy "*) export IPTV=1 ;; esac
           sh scripts/files.sh "$W/files"
 
       - name: 快速打包（ImageBuilder）
