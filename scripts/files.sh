@@ -22,6 +22,8 @@ q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
   echo "WIFI_SSID=$(q "$WIFI_SSID")"
   echo "WIFI_KEY=$(q "$WIFI_KEY")"
   echo "HOST=$(q "${HOSTNAME_SET}")"
+  echo "ACC=$(q "${ACC}")"
+  echo "IPTV=$(q "${IPTV}")"
   cat <<'EOF'
 
 # LAN 地址
@@ -73,6 +75,25 @@ if [ -n "$WIFI_SSID" ] && [ -f /etc/config/wireless ]; then
     fi
   done
   uci -q commit wireless
+fi
+
+# ACC 网络加速：BBR + 软件/硬件流量分载 + 全锥形 NAT（ImmortalWrt 支持 fullcone）
+if [ "$ACC" = 1 ]; then
+  printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' > /etc/sysctl.d/12-bbr.conf
+  uci -q set firewall.@defaults[0].flow_offloading='1'
+  uci -q set firewall.@defaults[0].flow_offloading_hw='1'
+  uci -q set firewall.@defaults[0].fullcone='1'
+  uci -q set firewall.@defaults[0].fullcone6='1'
+  uci -q commit firewall
+fi
+
+# IPTV：udpxy 默认监听 4022，组播转 HTTP（需要在界面里把上游接口改成你的 IPTV 口）
+if [ "$IPTV" = 1 ] && [ -f /etc/config/udpxy ]; then
+  uci -q set udpxy.@udpxy[0].disabled='0'
+  uci -q set udpxy.@udpxy[0].port='4022'
+  uci -q set udpxy.@udpxy[0].bind='br-lan'
+  uci -q set udpxy.@udpxy[0].source='wan'
+  uci -q commit udpxy
 fi
 
 exit 0
