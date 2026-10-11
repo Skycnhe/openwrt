@@ -208,6 +208,7 @@ jobs:
         working-directory: ${{ env.W }}
         run: |
           cp "$GITHUB_WORKSPACE/scripts/source-build.sh" .
+          [ -d "$GITHUB_WORKSPACE/patches" ] && cp -r "$GITHUB_WORKSPACE/patches" .
           IMG=ubuntu:22.04; [ "$PROJ" = hanwckf ] && IMG=ubuntu:20.04
           docker run --rm -v "$W":/work \
             -e PROJ="$PROJ" -e GIT="${{ needs.prep.outputs.git }}" -e REF="${{ needs.prep.outputs.ref }}" \

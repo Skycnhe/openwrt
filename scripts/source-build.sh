@@ -12,6 +12,11 @@ T=${TARGET%/*} S=${TARGET#*/}
 echo ">> 拉取源码 $GIT ($REF)"
 git clone --depth 1 -b "$REF" "$GIT" src
 cd src
+# Q30 PRO 官方源码加 factory.bin 输出（对接 hanwckf U-Boot 网页刷机，内核为新版）
+if [ "$PROFILE" = "jcg_q30-pro" ] && [ -f ../patches/q30pro-factory-bin.patch ]; then
+  echo ">> 应用 Q30 PRO factory.bin 补丁"
+  patch -p1 < ../patches/q30pro-factory-bin.patch
+fi
 [ -s ../feeds.list ] && cat ../feeds.list >> feeds.conf.default
 ./scripts/feeds update -a
 ./scripts/feeds install -a
