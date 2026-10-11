@@ -1,13 +1,14 @@
 --- a/target/linux/mediatek/image/filogic.mk
 +++ b/target/linux/mediatek/image/filogic.mk
-@@ -1180,7 +1180,9 @@ define Device/jcg_q30-pro
+@@ -1180,7 +1180,10 @@ define Device/jcg_q30-pro
    PAGESIZE := 2048
    KERNEL_IN_UBI := 1
    UBOOTENV_IN_UBI := 1
 -  IMAGES := sysupgrade.itb
 +  IMAGE_SIZE := 114816k
-+  IMAGES := sysupgrade.itb factory.bin
++  IMAGES := sysupgrade.itb factory.bin sysupgrade.bin
 +  IMAGE/factory.bin := append-ubi | check-size $$(IMAGE_SIZE)
++  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
    KERNEL_INITRAMFS_SUFFIX := -recovery.itb
    KERNEL := kernel-bin | gzip
    KERNEL_INITRAMFS := kernel-bin | lzma | \
