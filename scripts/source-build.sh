@@ -12,10 +12,31 @@ T=${TARGET%/*} S=${TARGET#*/}
 echo ">> 拉取源码 $GIT ($REF)"
 git clone --depth 1 -b "$REF" "$GIT" src
 cd src
-# Q30 PRO 官方源码加 factory.bin 输出（对接 hanwckf U-Boot 网页刷机，内核为新版）
-if [ "$PROFILE" = "jcg_q30-pro" ] && [ -f ../patches/q30pro-factory-bin.patch ]; then
-  echo ">> 应用 Q30 PRO factory.bin 补丁"
-  patch -p1 < ../patches/q30pro-factory-bin.patch
+# Q30 PRO 官方源码加 factory.bin/sysupgrade.bin 输出（对接 hanwckf U-Boot 网页刷机，内核为新版）
+# 精确定位 jcg_q30-pro 定义块修改，不用 patch 文件（避免上下文误匹配到其他设备）
+if [ "$PROFILE" = "jcg_q30-pro" ]; then
+  echo ">> 给 jcg_q30-pro 加 factory.bin/sysupgrade.bin 输出"
+  python3 - << 'PYEOF'
+import re
+p = "target/linux/mediatek/image/filogic.mk"
+s = open(p).read()
+# 只改 jcg_q30-pro 定义块内的 IMAGES 行
+def repl(m):
+    blk = m.group(0)
+    assert "IMAGES := sysupgrade.itb" in blk, "jcg_q30-pro 定义块格式变了"
+    blk = blk.replace(
+        "  IMAGES := sysupgrade.itb",
+        "  IMAGE_SIZE := 114816k\n"
+        "  IMAGES := sysupgrade.itb factory.bin sysupgrade.bin\n"
+        "  IMAGE/factory.bin := append-ubi | check-size $$(IMAGE_SIZE)\n"
+        "  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata"
+    )
+    return blk
+s2, n = re.subn(r"(?ms)^define Device/jcg_q30-pro\n.*?^endef", repl, s)
+assert n == 1, f"jcg_q30-pro 定义块找到 {n} 个，预期 1 个"
+open(p, "w").write(s2)
+print(">> filogic.mk 已修改")
+PYEOF
 fi
 [ -s ../feeds.list ] && cat ../feeds.list >> feeds.conf.default
 ./scripts/feeds update -a
