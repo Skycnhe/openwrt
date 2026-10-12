@@ -24,7 +24,7 @@ SOURCES = {  # 运行页面里的选项 → (项目, 分支)
     "hanwckf MT798x 21.02（仅 Q30 PRO，出 .bin）": ("hanwckf", "21.02"),
 }
 GIT = {
-    "openwrt": "https://github.com/openwrt/openwrt.git",
+    "openwrt": "https://github.com/immortalwrt/immortalwrt.git",
     "immortalwrt": "https://github.com/immortalwrt/immortalwrt.git",
     "hanwckf": "https://github.com/hanwckf/immortalwrt-mt798x.git",
 }
