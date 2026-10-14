@@ -27,8 +27,12 @@ q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
   echo "TURBOACC=$(q "${TURBOACC}")"
   cat <<'EOF'
 
-# LAN 地址
-uci -q set network.lan.ipaddr="$LAN_IP"
+# LAN 地址：统一写成 CIDR（25.12 默认是 list ipaddr '192.168.1.1/24'，
+# 只写 IP 不带掩码会变成 /32，导致 DHCP 不发地址、静态 IP 也连不上）
+case "$LAN_IP" in */*) LAN_CIDR="$LAN_IP" ;; *) LAN_CIDR="$LAN_IP/24" ;; esac
+uci -q delete network.lan.ipaddr
+uci -q delete network.lan.netmask
+uci -q set network.lan.ipaddr="$LAN_CIDR"
 uci -q commit network
 
 # 时区、中文界面、主机名
