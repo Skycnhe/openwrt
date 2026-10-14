@@ -2,7 +2,7 @@
 """解析运行参数：源码 / 版本 / 设备 / 模式，输出构建矩阵到 $GITHUB_OUTPUT。
 
 环境变量（来自 workflow inputs，定时任务时为空，使用默认值）：
-  IN_DEVICE IN_SOURCE IN_MODE IN_MIRROR IN_LAN_IP IN_PUBLISH IN_EXTRA + PLUGIN_<key>=true/false
+  IN_DEVICE IN_SOURCE IN_MODE IN_MIRROR IN_LAN_IP IN_PUBLISH IN_EXTRA IN_THEME IN_ACC + PLUGIN_<key>=true/false
 """
 import json
 import os
@@ -27,6 +27,17 @@ GIT = {
     "openwrt": "https://github.com/immortalwrt/immortalwrt.git",
     "immortalwrt": "https://github.com/immortalwrt/immortalwrt.git",
     "hanwckf": "https://github.com/hanwckf/immortalwrt-mt798x.git",
+}
+THEMES = {  # 主题下拉框 → 插件键
+    "Argon": ["argon"],
+    "Vantage": ["vantage"],
+    "Argon + Vantage": ["argon", "vantage"],
+    "默认 Bootstrap": [],
+}
+ACCS = {  # 网络加速下拉框 → 插件键（按前缀匹配）
+    "内置": ["acc"],
+    "TurboACC": ["turboacc"],
+    "关闭": [],
 }
 MIRRORS = {"中科大 USTC": "https://mirrors.ustc.edu.cn", "南京大学 NJU": "https://mirror.nju.edu.cn", "官方源": ""}
 
@@ -88,7 +99,11 @@ def main():
     if not matrix:
         sys.exit("::error::没有可编译的设备：" + "；".join(notes))
 
-    plugins = [k for k in PLUGINS if env("PLUGIN_" + k.upper(), "false") == "true"]
+    plugins = [k for k in PLUGINS if k not in ("argon", "vantage", "acc", "turboacc")
+               and env("PLUGIN_" + k.upper(), "false") == "true"]
+    plugins += THEMES.get(env("IN_THEME", "Argon"), ["argon"])
+    acc_label = env("IN_ACC", "内置")
+    plugins += next((v for k, v in ACCS.items() if acc_label.startswith(k)), ["acc"])
     if event == "schedule":  # 定时任务：使用 config/schedule.json 里的插件
         try:
             plugins = json.load(open(os.path.join(ROOT, "config/schedule.json"), encoding="utf-8"))["plugins"]

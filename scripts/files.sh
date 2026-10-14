@@ -24,6 +24,7 @@ q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
   echo "HOST=$(q "${HOSTNAME_SET}")"
   echo "ACC=$(q "${ACC}")"
   echo "IPTV=$(q "${IPTV}")"
+  echo "TURBOACC=$(q "${TURBOACC}")"
   cat <<'EOF'
 
 # LAN 地址
@@ -85,6 +86,17 @@ if [ "$ACC" = 1 ]; then
   uci -q set firewall.@defaults[0].fullcone='1'
   uci -q set firewall.@defaults[0].fullcone6='1'
   uci -q commit firewall
+fi
+
+# TurboACC：界面里的开关和上面保持一致（turboacc 启动时会按自己的配置改写防火墙）
+if [ "$TURBOACC" = 1 ] && [ -f /etc/config/turboacc ]; then
+  uci -q set turboacc.config.sw_flow='1'
+  uci -q set turboacc.config.hw_flow='1'
+  uci -q set turboacc.config.sfe_flow='0'
+  uci -q set turboacc.config.bbr_cca='1'
+  uci -q set turboacc.config.fullcone_nat='1'
+  uci -q set turboacc.config.fullcone6='1'
+  uci -q commit turboacc
 fi
 
 # IPTV：udpxy 默认监听 4022，组播转 HTTP（需要在界面里把上游接口改成你的 IPTV 口）

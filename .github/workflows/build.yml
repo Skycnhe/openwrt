@@ -25,18 +25,26 @@ on:
         options: ["快速打包（ImageBuilder，约 10 分钟）", "源码编译（约 2~3 小时）"]
       openclash: {description: "插件：OpenClash", type: boolean, default: false}
       passwall: {description: "插件：PassWall", type: boolean, default: false}
-      homeproxy: {description: "插件：HomeProxy（仅 ImmortalWrt）", type: boolean, default: false}
+      homeproxy: {description: "插件：HomeProxy（ImmortalWrt；OpenWrt 需源码编译）", type: boolean, default: false}
       ddns_go: {description: "插件：DDNS-Go（仅 ImmortalWrt）", type: boolean, default: false}
       ttyd: {description: "插件：网页终端 ttyd", type: boolean, default: true}
       upnp: {description: "插件：UPnP", type: boolean, default: true}
       sqm: {description: "插件：SQM 智能限速", type: boolean, default: false}
       zerotier: {description: "插件：ZeroTier（仅 ImmortalWrt）", type: boolean, default: false}
-      argon: {description: "插件：Argon 主题（仅 ImmortalWrt）", type: boolean, default: true}
+      theme:
+        description: "主题（Argon：ImmortalWrt 或源码编译；Vantage：仅 25.12）"
+        type: choice
+        default: "Argon"
+        options: ["Argon", "Vantage", "Argon + Vantage", "默认 Bootstrap"]
       udpxy: {description: "IPTV：udpxy 组播转 HTTP", type: boolean, default: false}
       msd_lite: {description: "IPTV：msd_lite 组播转 HTTP（仅 ImmortalWrt）", type: boolean, default: false}
       rtp2httpd: {description: "IPTV：rtp2httpd 组播转 HTTP（仅 ImmortalWrt）", type: boolean, default: false}
       omcproxy: {description: "IPTV：omcproxy 组播代理", type: boolean, default: false}
-      acc: {description: "插件：ACC 网络加速（BBR + 流量分载 + 全锥形 NAT）", type: boolean, default: true}
+      acc:
+        description: "网络加速（TurboACC 需源码编译，快速打包自动改用内置 ACC）"
+        type: choice
+        default: "内置 ACC（BBR + 流量分载 + 全锥形 NAT）"
+        options: ["内置 ACC（BBR + 流量分载 + 全锥形 NAT）", "TurboACC 插件（带界面）", "关闭"]
       smartdns: {description: "插件：SmartDNS", type: boolean, default: false}
       frpc: {description: "插件：frp 内网穿透", type: boolean, default: false}
       mwan3: {description: "插件：多线负载均衡 mwan3", type: boolean, default: false}
@@ -108,12 +116,12 @@ jobs:
           PLUGIN_UPNP: ${{ inputs.upnp }}
           PLUGIN_SQM: ${{ inputs.sqm }}
           PLUGIN_ZEROTIER: ${{ inputs.zerotier }}
-          PLUGIN_ARGON: ${{ inputs.argon }}
+          IN_THEME: ${{ inputs.theme }}
           PLUGIN_UDPXY: ${{ inputs.udpxy }}
           PLUGIN_MSD_LITE: ${{ inputs.msd_lite }}
           PLUGIN_RTP2HTTPD: ${{ inputs.rtp2httpd }}
           PLUGIN_OMCPROXY: ${{ inputs.omcproxy }}
-          PLUGIN_ACC: ${{ inputs.acc }}
+          IN_ACC: ${{ inputs.acc }}
           PLUGIN_SMARTDNS: ${{ inputs.smartdns }}
           PLUGIN_FRPC: ${{ inputs.frpc }}
           PLUGIN_MWAN3: ${{ inputs.mwan3 }}
@@ -171,11 +179,12 @@ jobs:
         env:
           PLUGINS: ${{ needs.prep.outputs.plugins }}
           EXTRA: ${{ needs.prep.outputs.extra }}
+          GIT: ${{ needs.prep.outputs.git }}
         run: |
           if [ "$MODE" = imagebuilder ]; then
             python3 "$GITHUB_WORKSPACE/scripts/pkgs.py" imagebuilder "$PROJ" "$VER" "${{ matrix.target }}" "${{ matrix.arch }}"
           else
-            python3 "$GITHUB_WORKSPACE/scripts/pkgs.py" source "$PROJ"
+            python3 "$GITHUB_WORKSPACE/scripts/pkgs.py" source "$PROJ" "$VER"
           fi
           touch warnings.md
 
@@ -189,13 +198,16 @@ jobs:
           HOSTNAME_SET: ${{ vars.ROUTER_HOSTNAME }}
           PLUGINS: ${{ needs.prep.outputs.plugins }}
         run: |
-          case " $PLUGINS " in *" acc "*) export ACC=1 ;; esac
+          case " $PLUGINS " in *" acc "*|*" turboacc "*) export ACC=1 ;; esac
+          [ -f "$W/turboacc.flag" ] && export TURBOACC=1
           case " $PLUGINS " in *" udpxy "*) export IPTV=1 ;; esac
           sh scripts/files.sh "$W/files"
 
       - name: 快速打包（ImageBuilder）
         if: env.MODE == 'imagebuilder'
         working-directory: ${{ env.W }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq build-essential libncurses-dev zlib1g-dev gawk git gettext libssl-dev \

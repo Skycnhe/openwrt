@@ -1,5 +1,5 @@
 {
-  "_说明": "勾选项 → 软件包。only 表示只有这些源里有（其他源自动跳过并在发布说明里提示）；dnsmasq_full 表示需要把 dnsmasq 换成 dnsmasq-full；feeds 是官方 OpenWrt 源码编译时额外添加的软件源。多个包的插件里，源里没有的包会单独跳过",
+  "_说明": "勾选项 → 软件包。only 表示只有这些源码/软件源里有（源码编译看实际源码树，OpenWrt 源码编译用的是 immortalwrt 仓库）；min_version 表示最低版本；dnsmasq_full 表示需要把 dnsmasq 换成 dnsmasq-full；feeds 是纯官方 OpenWrt 源码树编译时额外添加的软件源，feeds_all 是任何源码树都要添加的软件源；source_only 表示只能源码编译，快速打包时改用 fallback 里的选项；ib_apk 表示快速打包（apk 版本）时从该项目的 Releases 下载 .apk 放进 ImageBuilder。多个包的插件里，源里没有的包会单独跳过",
   "openclash": {
     "name": "OpenClash",
     "packages": [
@@ -90,6 +90,30 @@
       "hanwckf"
     ]
   },
+  "vantage": {
+    "name": "Vantage 主题 + 实时仪表板",
+    "packages": [
+      "luci-theme-vantage",
+      "luci-app-vantage",
+      "luci-i18n-vantage-zh-cn"
+    ],
+    "min_version": "25.12",
+    "only": [
+      "immortalwrt",
+      "openwrt"
+    ],
+    "feeds_all": [
+      "src-git vantage https://github.com/anothaDev/luci-theme-vantage.git;main"
+    ],
+    "ib_apk": {
+      "repo": "anothaDev/luci-theme-vantage",
+      "files": [
+        "luci-theme-vantage",
+        "luci-app-vantage",
+        "luci-i18n-vantage-zh-cn"
+      ]
+    }
+  },
   "udpxy": {
     "name": "IPTV：udpxy 组播转 HTTP",
     "packages": [
@@ -127,6 +151,15 @@
     "packages": [
       "kmod-tcp-bbr"
     ]
+  },
+  "turboacc": {
+    "name": "TurboACC 网络加速（luci-app-turboacc：BBR、流量分载、全锥形 NAT）",
+    "packages": [
+      "luci-app-turboacc",
+      "kmod-tcp-bbr"
+    ],
+    "source_only": true,
+    "fallback": "acc"
   },
   "smartdns": {
     "name": "SmartDNS",

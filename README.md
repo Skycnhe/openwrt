@@ -15,16 +15,18 @@
 | 设备 | 全部 / JCG Q30 PRO / 红米 AC2100（两台并行编译） |
 | 源码 / 版本 | ImmortalWrt 24.10、25.12，OpenWrt 24.10、25.12（自动用该分支最新正式版）；hanwckf MT798x 21.02（仅 Q30 PRO） |
 | 编译方式 | **快速打包**：用官方 ImageBuilder 组装，约 10 分钟，插件只能用软件源里有的；**源码编译**：完整编译，约 2~3 小时，可以加第三方源 |
-| 插件 | OpenClash、PassWall、HomeProxy、SmartDNS、DDNS-Go、frp、ZeroTier、ttyd、UPnP、SQM、mwan3 多线、定时重启、微信推送、Argon 主题；自动加中文语言包 |
+| 插件 | OpenClash、PassWall、HomeProxy、SmartDNS、DDNS-Go、frp、ZeroTier、ttyd、UPnP、SQM、mwan3 多线、定时重启、微信推送；自动加中文语言包 |
+| 主题 | 下拉选择：Argon / Vantage / Argon + Vantage / 默认 Bootstrap。**Vantage**（主题 + 实时网络仪表板）只支持 25.12：快速打包自动从 [anothaDev/luci-theme-vantage](https://github.com/anothaDev/luci-theme-vantage) 最新 Release 下载 .apk（校验 SHA256），源码编译自动添加它的源；24.10 / hanwckf 自动跳过 |
+| HomeProxy | ImmortalWrt 快速打包、源码编译都可以（OpenWrt 源码编译用的是 immortalwrt 仓库）；官方 OpenWrt 快速打包没有 |
 | IPTV | udpxy、msd_lite、rtp2httpd、omcproxy 各自单独勾选；勾了 udpxy 首次启动自动开启在 4022 端口 |
 | 选项上限 | GitHub 最多 25 个选项，网络唤醒、流量统计等没列出的插件填到「其他软件包」，如 `luci-app-wol luci-app-nlbwmon` |
-| ACC 网络加速 | BBR 拥塞控制 + 软件 / 硬件流量分载 + 全锥形 NAT（全锥形需要 ImmortalWrt） |
+| 网络加速 | 下拉选择：**内置 ACC**（BBR + 软件 / 硬件流量分载 + 全锥形 NAT，首次启动自动开启，全锥形需要 ImmortalWrt）/ **TurboACC 插件**（luci-app-turboacc，后台「网络 → Turbo ACC」有开关界面）/ 关闭。TurboACC 只能源码编译：ImmortalWrt / hanwckf 源码树已自带全锥形和分载，只加界面包；纯官方 OpenWrt 源码树会运行 chenmozhijin/turboacc 脚本打补丁（不带 SFE）。快速打包选 TurboACC 会自动改用内置 ACC |
 | 其他软件包 | 空格分隔，例如 `luci-app-frpc kmod-tun`；`-包名` 表示移除 |
 | 固件内软件源 | 中科大 USTC / 南京大学 NJU / 官方源（刷好后 opkg、apk 装软件走这里） |
 | LAN IP | 后台地址，默认 192.168.1.1 |
 
 找不到的包不会让编译失败：自动跳过，并写在 Release 说明「已跳过的软件包」里。
-官方 OpenWrt 软件源没有 OpenClash / PassWall / HomeProxy / Argon 等插件，想要请选 ImmortalWrt，或用源码编译（OpenClash、PassWall 会自动添加第三方源）。
+官方 OpenWrt 软件源没有 OpenClash / PassWall / HomeProxy / Argon / TurboACC 等插件，想要请选 ImmortalWrt，或用源码编译（OpenClash、PassWall 会自动添加第三方源）。
 
 ## 固件格式
 

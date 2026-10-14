@@ -42,6 +42,25 @@ fi
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 
+# TurboACC（luci-app-turboacc）
+#   immortalwrt / hanwckf 源码树：内核和 firewall4 已自带全锥形 NAT、流量分载，只需要加界面包
+#   纯官方 OpenWrt 源码树：用 chenmozhijin/turboacc 脚本打补丁（不带 SFE，MT7621/MT7981 用硬件分载更快）
+if [ -f ../turboacc.flag ]; then
+  ./scripts/feeds list > ../feeds-all.txt 2>/dev/null || true
+  if grep -q '^luci-app-turboacc[[:space:]]' ../feeds-all.txt || [ -d package/turboacc ]; then
+    echo ">> 源码里已有 luci-app-turboacc"
+  elif grep -rqs "KernelPackage/nft-fullcone" package/ 2>/dev/null; then
+    echo ">> immortalwrt 源码树：只添加 luci-app-turboacc 界面"
+    git clone --depth 1 https://github.com/chenmozhijin/turboacc ../turboacc-src
+    mkdir -p package/turboacc
+    cp -r ../turboacc-src/luci-app-turboacc package/turboacc/
+  else
+    echo ">> 官方 OpenWrt 源码树：运行 add_turboacc.sh --no-sfe"
+    curl -fsSL --retry 3 https://raw.githubusercontent.com/chenmozhijin/turboacc/luci/add_turboacc.sh -o add_turboacc.sh
+    bash add_turboacc.sh --no-sfe || echo "- TurboACC 补丁失败，已跳过（内核版本不支持）" >> ../warnings-src.md
+  fi
+fi
+
 if [ -n "${DEFCONFIG:-}" ] && [ -f "$DEFCONFIG" ]; then
   # hanwckf：用自带的 defconfig，只保留目标设备
   grep -v "^CONFIG_TARGET_DEVICE_\(PACKAGES_\)\?${T}_${S}_DEVICE_" "$DEFCONFIG" > .config
@@ -68,7 +87,7 @@ fi
 make defconfig
 
 # 检查哪些包没进配置（源里没有或依赖不满足）
-: > ../warnings-src.md
+touch ../warnings-src.md
 while read -r p; do
   case "$p" in ""|-*) continue ;; esac
   grep -q "^CONFIG_PACKAGE_${p}=y" .config || echo "- \`$p\` 在 ${PROJ} 源码里不存在或依赖不满足，已跳过" >> ../warnings-src.md
