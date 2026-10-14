@@ -34,7 +34,7 @@
 |---|---|---|
 | 红米 AC2100 | 全部 | `*-squashfs-sysupgrade.bin`（首次刷机用 `kernel1.bin` + `rootfs0.bin`） |
 | JCG Q30 PRO | hanwckf MT798x | `*-squashfs-factory.bin` / `*-squashfs-sysupgrade.bin`，需要 hanwckf U-Boot |
-| JCG Q30 PRO | OpenWrt / ImmortalWrt | 官方只出 `*-sysupgrade.itb` + `preloader.bin` + `bl31-uboot.fip`（UBI 布局，首次需要串口），没有 .bin |
+| JCG Q30 PRO | OpenWrt / ImmortalWrt | `*-sysupgrade.itb`（后台升级）+ `*-initramfs-recovery.itb`（U-Boot TFTP 恢复模式刷机，取官方同版本并校验）+ `preloader.bin` + `bl31-uboot.fip`；源码编译另有 .bin |
 
 ## 可选设置（Settings → Secrets and variables → Actions）
 

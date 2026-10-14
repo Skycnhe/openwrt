@@ -242,6 +242,24 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" "$W"
           cat warnings-src.md >> warnings.md 2>/dev/null || true
 
+      - name: Q30 PRO：附上 U-Boot 恢复模式固件（initramfs-recovery.itb）
+        if: matrix.profile == 'jcg_q30-pro' && env.PROJ != 'hanwckf'
+        working-directory: ${{ env.W }}
+        run: |
+          # ImageBuilder 不能生成 initramfs；官方同版本的 recovery.itb 只是临时恢复系统，与插件无关，直接取官方的并校验
+          ls out | grep -q -- "-initramfs-recovery\.itb$" && exit 0
+          BASE="https://downloads.${PROJ}.org/releases/${VER}/targets/${{ matrix.target }}"
+          NAME=$(curl -fsSL "$BASE/sha256sums" | grep -o "[^ *]*jcg_q30-pro-initramfs-recovery\.itb" | head -1) || true
+          if [ -z "$NAME" ]; then
+            echo "- 官网没有 ${VER} 的 Q30 PRO initramfs-recovery.itb，未附带 U-Boot 恢复固件" >> warnings.md; exit 0
+          fi
+          curl -fL --retry 3 -o "out/$NAME" "$BASE/$NAME"
+          SUM=$(curl -fsSL "$BASE/sha256sums" | grep " \*\?$NAME\$" | cut -d' ' -f1)
+          (cd out && echo "$SUM  $NAME" | sha256sum -c -)
+          # U-Boot 按固定文件名（不带版本号）从 TFTP 192.168.1.254 自动加载，这里直接改成它要的名字
+          T=${{ matrix.target }}
+          mv "out/$NAME" "out/${PROJ}-${T%/*}-${T#*/}-jcg_q30-pro-initramfs-recovery.itb"
+
       - name: 整理固件
         working-directory: ${{ env.W }}
         run: |

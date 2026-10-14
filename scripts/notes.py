@@ -13,7 +13,8 @@ FLASH = {
     ("q30pro", "official"): [
         "已经是 OpenWrt / ImmortalWrt 官方 UBI 布局：后台「备份/升级」直接上传 `*-squashfs-sysupgrade.itb`",
         "源码编译会额外生成 `*-squashfs-factory.bin`（U-Boot 网页刷机用，新内核）和 `*-squashfs-sysupgrade.bin`（后台直接升级用）：有 hanwckf U-Boot 的话，按住 Reset 通电进 U-Boot 网页（192.168.1.1）上传 factory.bin 即可，无需拆机",
-        "从原厂第一次刷要拆机接串口（TTL 115200）：先刷 `*-bl31-uboot.fip`，再刷 `*-preloader.bin`，U-Boot 会从 TFTP 192.168.1.254 加载 `*-initramfs-recovery.itb`（快速打包不生成这个文件，到官网固件下载页取同版本的），进系统后升级 `*-sysupgrade.itb`（见 OpenWrt Wiki JCG Q30 Pro 页）",
+        "U-Boot 模式刷机（变砖/进不了系统也能救）：电脑网线接 LAN 口，IP 设 192.168.1.254/24，用 tftpd64 共享 `*-jcg_q30-pro-initramfs-recovery.itb`（已附带，文件名不要改；如果你的 U-Boot 来自 OpenWrt 官方，把开头的 immortalwrt 改成 openwrt），按住 Reset 再通电（或串口 U-Boot 菜单选从 TFTP 启动 recovery），U-Boot 从 TFTP 加载进恢复系统，再打开 192.168.1.1 后台上传 `*-squashfs-sysupgrade.itb`",
+        "从原厂第一次刷要拆机接串口（TTL 115200）：先刷 `*-bl31-uboot.fip`，再刷 `*-preloader.bin`，然后按上一条 U-Boot 模式进恢复系统刷 `*-squashfs-sysupgrade.itb`（见 OpenWrt Wiki JCG Q30 Pro 页）",
         "快速打包（ImageBuilder）没有 .bin；要 .bin 请选源码编译，或选 hanwckf MT798x（内核 5.4 较老）",
     ],
     ("q30pro", "hanwckf"): [
