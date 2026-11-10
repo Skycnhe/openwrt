@@ -69,7 +69,13 @@ def git_head(url, ref):
 
 def main():
     event = env("GITHUB_EVENT_NAME")
-    src_label = env("IN_SOURCE", "ImmortalWrt 24.10")
+    sched = {}
+    if event == "schedule":  # 定时任务：源码与插件取自 config/schedule.json
+        try:
+            sched = json.load(open(os.path.join(ROOT, "config/schedule.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            sched = {}
+    src_label = sched.get("source") or env("IN_SOURCE", "ImmortalWrt 24.10")
     if src_label not in SOURCES:
         sys.exit(f"::error::未知源码：{src_label}")
     proj, branch = SOURCES[src_label]
@@ -104,11 +110,8 @@ def main():
     plugins += THEMES.get(env("IN_THEME", "Argon"), ["argon"])
     acc_label = env("IN_ACC", "内置")
     plugins += next((v for k, v in ACCS.items() if acc_label.startswith(k)), ["acc"])
-    if event == "schedule":  # 定时任务：使用 config/schedule.json 里的插件
-        try:
-            plugins = json.load(open(os.path.join(ROOT, "config/schedule.json"), encoding="utf-8"))["plugins"]
-        except (OSError, ValueError, KeyError):
-            pass
+    if sched.get("plugins"):
+        plugins = sched["plugins"]
 
     mirror_label = env("IN_MIRROR", "中科大 USTC")
     lan_ip = env("IN_LAN_IP", "192.168.1.1")

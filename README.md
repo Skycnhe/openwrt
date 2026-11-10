@@ -50,7 +50,7 @@
 
 ## 其他
 
-- **定时编译**：每周六 04:00 检查 ImmortalWrt 24.10 是否出了新版，有新版才编译两台设备（插件在 `config/schedule.json`）
+- **定时编译**：每周六 04:00 检查 ImmortalWrt 25.12 是否出了新版，有新版才编译两台设备（插件在 `config/schedule.json`）
 - **基础软件包**：`config/packages.txt`；插件对应的包：`config/plugins.json`；设备：`config/devices.json`
 - Releases 只保留最近 10 个版本；编译失败时日志作为附件上传到当次运行
 - 每个版本附带 `sha256sums.txt` 和软件包清单（`.manifest`），源码编译还附带 `.config`

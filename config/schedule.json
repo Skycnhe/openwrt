@@ -1,4 +1,9 @@
 {
-  "_说明": "每周定时编译用的插件（ImmortalWrt 24.10，两台设备，快速打包）。键名见 plugins.json",
-  "plugins": ["ttyd", "upnp", "argon"]
+  "_说明": "每周定时编译：source 为跟踪的源码（ImmortalWrt 25.12，两台设备，快速打包），plugins 为插件，键名见 plugins.json",
+  "source": "ImmortalWrt 25.12",
+  "plugins": [
+    "ttyd",
+    "upnp",
+    "argon"
+  ]
 }
