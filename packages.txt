@@ -1,0 +1,8 @@
+luci
+luci-i18n-base-zh-cn
+luci-app-homeproxy
+sing-box
+luci-app-msd_lite
+luci-app-turboacc
+luci-theme-vantage
+luci-i18n-vantage-zh-cn
