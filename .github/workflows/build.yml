@@ -36,7 +36,7 @@ jobs:
           - variant: official
             device: jcg_q30-pro
           - variant: "237"
-            device: mt7981-237
+            device: jcg_q30-pro-ubootmod
     steps:
       - uses: actions/checkout@v4
       - name: Skip if not selected
