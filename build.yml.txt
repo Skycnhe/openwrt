@@ -80,6 +80,17 @@ jobs:
           cd immortalwrt-imagebuilder-*-mediatek-filogic.Linux-x86_64
           make image PROFILE=${{ matrix.device }} PACKAGES="$PKGS" FILES=../files
           for f in bin/targets/mediatek/filogic/*sysupgrade.itb; do mv "$f" "${f%.itb}-${{ matrix.variant }}.itb"; done
+          if [ "${{ matrix.variant }}" = "237" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq u-boot-tools
+            ITB=$(ls bin/targets/mediatek/filogic/*-237.itb)
+            mkdir -p /tmp/sysupgrade-jcg_q30-pro
+            echo "BOARD=jcg_q30-pro" > /tmp/sysupgrade-jcg_q30-pro/CONTROL
+            dumpimage -T flat_dt -p 0 -o /tmp/sysupgrade-jcg_q30-pro/kernel "$ITB" || dumpimage -l "$ITB"
+            dumpimage -T flat_dt -p 1 -o /tmp/sysupgrade-jcg_q30-pro/root "$ITB" || true
+            ls -la /tmp/sysupgrade-jcg_q30-pro/
+            tar -cf "${ITB%.itb}.bin" -C /tmp sysupgrade-jcg_q30-pro
+            rm "$ITB"
+          fi
       - name: Publish release
         if: inputs.variant == 'both' || inputs.variant == matrix.variant
         uses: softprops/action-gh-release@v2
