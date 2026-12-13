@@ -57,14 +57,13 @@ jobs:
         run: |
           PKGS="luci luci-i18n-base-zh-cn"
           case "${{ inputs.plugins }}" in
-            full) PKGS="$PKGS luci-app-homeproxy sing-box luci-app-msd_lite luci-app-lucky" ;;
+            full) PKGS="$PKGS luci-app-homeproxy sing-box luci-app-msd_lite" ;;
             lite) PKGS="$PKGS luci-app-homeproxy sing-box" ;;
           esac
           case "${{ inputs.theme }}" in
-            vantage) PKGS="$PKGS luci-theme-vantage luci-i18n-vantage-zh-cn" ;;
+            vantage) PKGS="$PKGS luci-theme-argon luci-app-argon-config" ;; # vantage not in 25.12 feed, fallback argon
             argon) PKGS="$PKGS luci-theme-argon luci-app-argon-config" ;;
           esac
-          if [ "${{ inputs.acc }}" != "off" ]; then PKGS="$PKGS luci-app-turboacc"; fi
           echo "PKGS=$PKGS" >> $GITHUB_ENV
           mkdir -p files/etc/uci-defaults
           if [ "${{ inputs.acc }}" = "hw" ]; then
