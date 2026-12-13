@@ -82,3 +82,13 @@ jobs:
         with:
           name: q30-pro-${{ matrix.variant }}-${{ inputs.kernel }}-${{ inputs.plugins }}-${{ inputs.theme }}-acc${{ inputs.acc }}
           path: immortalwrt-imagebuilder-*/bin/targets/mediatek/filogic/*sysupgrade*
+      - name: Publish release
+        if: inputs.variant == 'both' || inputs.variant == matrix.variant
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: q30-pro-${{ matrix.variant }}-${{ github.run_number }}
+          name: Q30 PRO ${{ matrix.variant }} ${{ inputs.kernel }} run ${{ github.run_number }}
+          body: |
+            布局: ${{ matrix.variant }} (official=官方U-Boot / 237=大分区, 刷错会砖)
+            内核: ${{ inputs.kernel }} / 插件: ${{ inputs.plugins }} / 主题: ${{ inputs.theme }} / ACC: ${{ inputs.acc }}
+          files: immortalwrt-imagebuilder-*/bin/targets/mediatek/filogic/*sysupgrade*
