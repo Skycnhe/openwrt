@@ -27,6 +27,8 @@ on:
         type: choice
         options: [hw, sw, "off"]
         default: hw
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
