@@ -77,11 +77,6 @@ jobs:
         run: |
           cd immortalwrt-imagebuilder-*-mediatek-filogic.Linux-x86_64
           make image PROFILE=${{ matrix.device }} PACKAGES="$PKGS" FILES=../files
-      - uses: actions/upload-artifact@v4
-        if: inputs.variant == 'both' || inputs.variant == matrix.variant
-        with:
-          name: q30-pro-${{ matrix.variant }}-${{ inputs.kernel }}-${{ inputs.plugins }}-${{ inputs.theme }}-acc${{ inputs.acc }}
-          path: immortalwrt-imagebuilder-*/bin/targets/mediatek/filogic/*sysupgrade*
       - name: Publish release
         if: inputs.variant == 'both' || inputs.variant == matrix.variant
         uses: softprops/action-gh-release@v2
