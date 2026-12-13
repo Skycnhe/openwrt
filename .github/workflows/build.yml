@@ -85,8 +85,8 @@ jobs:
             ITB=$(ls bin/targets/mediatek/filogic/*-237.itb)
             mkdir -p /tmp/sysupgrade-jcg_q30-pro
             echo "BOARD=jcg_q30-pro" > /tmp/sysupgrade-jcg_q30-pro/CONTROL
-            dumpimage -T flat_dt -p 0 -o /tmp/sysupgrade-jcg_q30-pro/kernel "$ITB" || dumpimage -l "$ITB"
-            dumpimage -T flat_dt -p 1 -o /tmp/sysupgrade-jcg_q30-pro/root "$ITB" || true
+            cp "$ITB" /tmp/sysupgrade-jcg_q30-pro/kernel
+            dumpimage -T flat_dt -p 2 -o /tmp/sysupgrade-jcg_q30-pro/root "$ITB"
             ls -la /tmp/sysupgrade-jcg_q30-pro/
             tar -cf "${ITB%.itb}.bin" -C /tmp sysupgrade-jcg_q30-pro
             rm "$ITB"
