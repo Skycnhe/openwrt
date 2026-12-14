@@ -75,6 +75,11 @@ jobs:
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=0\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
           fi
           if [ "${{ matrix.variant }}" = "official" ]; then
+            # Factory 分区里没有无线校准数据时，驱动会找这个默认文件；ImmortalWrt 默认不装，缺了无线直接起不来
+            mkdir -p files/lib/firmware/mediatek
+            curl -fsSL -o files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin \
+              https://github.com/openwrt/mt76/raw/master/firmware/mt7981_eeprom_mt7976_dbdc.bin
+            test "$(stat -c %s files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin)" -ge 1024
             cat > files/etc/uci-defaults/98-wifi <<'EOF'
           #!/bin/sh
           # 首次启动强制开启 WiFi（默认名称 ImmortalWrt，无密码）
