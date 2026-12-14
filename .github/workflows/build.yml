@@ -64,7 +64,7 @@ jobs:
             lite) PKGS="$PKGS luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box" ;;
           esac
           case "${{ inputs.theme }}" in
-            vantage) PKGS="$PKGS luci-theme-argon luci-app-argon-config luci-i18n-argon-config-zh-cn" ;; # vantage not in 25.12 feed, fallback argon
+            vantage) ;; # vantage from anothaDev release below
             argon) PKGS="$PKGS luci-theme-argon luci-app-argon-config luci-i18n-argon-config-zh-cn" ;;
           esac
           echo "PKGS=$PKGS" >> $GITHUB_ENV
@@ -144,6 +144,15 @@ jobs:
             for f in *.ipk; do tar -xzf $f ./data.tar.gz && tar -xzf data.tar.gz -C $GITHUB_WORKSPACE/files/ && rm -f data.tar.gz; done
             mkdir -p $GITHUB_WORKSPACE/files/www/luci-static/resources/view
             printf '%s\n' "'use strict';" "'require view';" "'require uci';" "return view.extend({ load: function() { return uci.load('lucky'); }, render: function() { var port = uci.get('lucky', 'lucky', 'port') || '16601'; var url = 'http://' + window.location.hostname + ':' + port; return E('div', { 'class': 'cbi-map' }, [ E('h2', {}, 'Lucky'), E('p', {}, [ E('a', { 'href': url, 'target': '_blank', 'class': 'btn cbi-button-action' }, '打开 Lucky 后台 (' + url + ')') ]) ]); } });" > $GITHUB_WORKSPACE/files/www/luci-static/resources/view/lucky.js
+            cd $GITHUB_WORKSPACE
+          fi
+          # Vantage主题+app+中文(25.12源里没有, 从anothaDev release下apk解包)
+          if [ "${{ inputs.theme }}" = "vantage" ]; then
+            mkdir -p /tmp/vantage && cd /tmp/vantage
+            for f in luci-theme-vantage-1.3.8-r1.apk luci-app-vantage-1.3.8-r1.apk luci-i18n-vantage-theme-zh-cn-1.3.8-r1.apk luci-i18n-vantage-zh-cn-1.3.8-r1.apk; do curl -LO https://github.com/anothaDev/luci-theme-vantage/releases/download/v1.3.8/$f; done
+            for f in *.apk; do tar -xzf $f -C $GITHUB_WORKSPACE/files/ 2>/dev/null || true; done
+            rm -rf $GITHUB_WORKSPACE/files/.PKGINFO $GITHUB_WORKSPACE/files/.pre-install $GITHUB_WORKSPACE/files/.post-install $GITHUB_WORKSPACE/files/.pre-upgrade $GITHUB_WORKSPACE/files/.post-upgrade
+            printf '#!/bin/sh\nuci set luci.main.mediaurlbase=/luci-static/vantage\nuci commit luci\n' > $GITHUB_WORKSPACE/files/etc/uci-defaults/97-vantage
             cd $GITHUB_WORKSPACE
           fi
           if [ "${{ inputs.acc }}" = "hw" ]; then
