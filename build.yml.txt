@@ -58,14 +58,14 @@ jobs:
       - name: Assemble packages
         if: inputs.variant == 'both' || inputs.variant == matrix.variant
         run: |
-          PKGS="luci luci-i18n-base-zh-cn"
+          PKGS="luci luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn luci-i18n-package-manager-zh-cn"
           case "${{ inputs.plugins }}" in
-            full) PKGS="$PKGS luci-app-homeproxy sing-box luci-app-msd_lite" ;;
-            lite) PKGS="$PKGS luci-app-homeproxy sing-box" ;;
+            full) PKGS="$PKGS luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box luci-app-msd_lite luci-i18n-msd_lite-zh-cn" ;;
+            lite) PKGS="$PKGS luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box" ;;
           esac
           case "${{ inputs.theme }}" in
-            vantage) PKGS="$PKGS luci-theme-argon luci-app-argon-config" ;; # vantage not in 25.12 feed, fallback argon
-            argon) PKGS="$PKGS luci-theme-argon luci-app-argon-config" ;;
+            vantage) PKGS="$PKGS luci-theme-argon luci-app-argon-config luci-i18n-argon-config-zh-cn" ;; # vantage not in 25.12 feed, fallback argon
+            argon) PKGS="$PKGS luci-theme-argon luci-app-argon-config luci-i18n-argon-config-zh-cn" ;;
           esac
           echo "PKGS=$PKGS" >> $GITHUB_ENV
           mkdir -p files/etc/uci-defaults files/lib/firmware/mediatek
@@ -131,6 +131,8 @@ jobs:
           uci set wireless.default_radio1.disabled='0'
           uci commit wireless
           uci set system.@system[0].zonename='Asia/Shanghai'
+          uci set luci.main.lang='zh_cn'
+          uci commit luci
           uci commit system
           exit 0
           HOME_EOF
