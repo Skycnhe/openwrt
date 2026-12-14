@@ -137,6 +137,13 @@ jobs:
           exit 0
           HOME_EOF
           fi
+          # Lucky不在25.12源里, 从gdy666 release下ipk解包进固件(full插件档)
+          if [ "${{ inputs.plugins }}" = "full" ]; then
+            mkdir -p /tmp/lucky && cd /tmp/lucky
+            for u in https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/lucky_2.19.4_Openwrt_arm64.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-app-lucky_2.2.2-r1_all.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-i18n-lucky-zh-cn_25.051.13443.e78d498_all.ipk; do curl -LO $u; done
+            for f in *.ipk; do tar -xzf $f ./data.tar.gz && tar -xzf data.tar.gz -C $GITHUB_WORKSPACE/files/ && rm -f data.tar.gz; done
+            cd $GITHUB_WORKSPACE
+          fi
           if [ "${{ inputs.acc }}" = "hw" ]; then
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=1\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
           elif [ "${{ inputs.acc }}" = "sw" ]; then
