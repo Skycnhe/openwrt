@@ -68,37 +68,17 @@ jobs:
             argon) PKGS="$PKGS luci-theme-argon luci-app-argon-config" ;;
           esac
           echo "PKGS=$PKGS" >> $GITHUB_ENV
-          mkdir -p files/etc/uci-defaults
+          mkdir -p files/etc/uci-defaults files/lib/firmware/mediatek
+          # 25.12.2 kmod-mt7981-firmware 缺 eeprom fallback, 无此文件 mt76 探不到射频/5G不广播
+          curl -L -o files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin https://raw.githubusercontent.com/openwrt/mt76/master/firmware/mt7981_eeprom_mt7976_dbdc.bin
+          echo "97238e2228897a7388370604cbe7175e0bfa0cc35f562b64330b12c1aaeeb751  files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin" | sha256sum -c -
+          # 开机30秒重启5G射频, 治默认校准下5G不发包
+          printf '#!/bin/sh\n(sleep 30; wifi down radio1; sleep 2; wifi up radio1) &\nexit 0\n' > files/etc/rc.local
+          chmod +x files/etc/rc.local
           if [ "${{ inputs.acc }}" = "hw" ]; then
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=1\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
           elif [ "${{ inputs.acc }}" = "sw" ]; then
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=0\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
-          fi
-          # 全锥形 NAT（ImmortalWrt fw4 支持），改善游戏/P2P 的 NAT 类型
-          printf '#!/bin/sh\nuci -q set firewall.@defaults[0].fullcone=1\nuci -q set firewall.@defaults[0].fullcone6=1\nuci -q commit firewall\nexit 0\n' > files/etc/uci-defaults/97-fullcone
-          chmod 0755 files/etc/uci-defaults/97-fullcone
-          if [ "${{ matrix.variant }}" = "official" ]; then
-            # Factory 分区里没有无线校准数据时，驱动会找这个默认文件；ImmortalWrt 默认不装，缺了无线直接起不来
-            mkdir -p files/lib/firmware/mediatek
-            curl -fsSL -o files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin \
-              https://github.com/openwrt/mt76/raw/master/firmware/mt7981_eeprom_mt7976_dbdc.bin
-            test "$(stat -c %s files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin)" -ge 1024
-            cat > files/etc/uci-defaults/98-wifi <<'EOF'
-          #!/bin/sh
-          # 首次启动强制开启 WiFi（默认名称 ImmortalWrt，无密码）
-          [ -s /etc/config/wireless ] || wifi config > /etc/config/wireless
-          # 无线还没识别到就返回 1，下次开机再执行
-          uci -q show wireless | grep -q '=wifi-device' || exit 1
-          for r in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
-            uci -q set wireless."$r".disabled='0'
-          done
-          for s in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
-            uci -q set wireless."$s".disabled='0'
-          done
-          uci -q commit wireless
-          exit 0
-          EOF
-            chmod 0755 files/etc/uci-defaults/98-wifi
           fi
       - name: Build
         if: inputs.variant == 'both' || inputs.variant == matrix.variant
