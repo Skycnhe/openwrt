@@ -74,6 +74,24 @@ jobs:
           elif [ "${{ inputs.acc }}" = "sw" ]; then
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=0\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
           fi
+          if [ "${{ matrix.variant }}" = "official" ]; then
+            cat > files/etc/uci-defaults/98-wifi <<'EOF'
+          #!/bin/sh
+          # 首次启动强制开启 WiFi（默认名称 ImmortalWrt，无密码）
+          [ -s /etc/config/wireless ] || wifi config > /etc/config/wireless
+          # 无线还没识别到就返回 1，下次开机再执行
+          uci -q show wireless | grep -q '=wifi-device' || exit 1
+          for r in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+            uci -q set wireless."$r".disabled='0'
+          done
+          for s in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+            uci -q set wireless."$s".disabled='0'
+          done
+          uci -q commit wireless
+          exit 0
+          EOF
+            chmod 0755 files/etc/uci-defaults/98-wifi
+          fi
       - name: Build
         if: inputs.variant == 'both' || inputs.variant == matrix.variant
         run: |
