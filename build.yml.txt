@@ -75,6 +75,64 @@ jobs:
           # 开机30秒重启5G射频, 治默认校准下5G不发包
           printf '#!/bin/sh\n(sleep 30; wifi down radio1; sleep 2; wifi up radio1) &\nexit 0\n' > files/etc/rc.local
           chmod +x files/etc/rc.local
+          # 家里主路由默认设置(不含宽带账号密码/WiFi密码, 刷后自己填)
+          cat > files/etc/uci-defaults/98-home <<'HOME_EOF'
+          #!/bin/sh
+          uci set network.lan.ipaddr='192.168.31.1/24'
+          uci set network.lan.ip6assign='64'
+          uci set network.wan.device='wan.3196'
+          uci set network.wan.proto='pppoe'
+          uci set network.wan.ipv6='auto'
+          uci set network.wan6.device='wan.3196'
+          uci set network.wan6.reqprefix='64'
+          uci add network device >/dev/null
+          uci set network.@device[-1].type='8021q'
+          uci set network.@device[-1].ifname='wan'
+          uci set network.@device[-1].vid='3196'
+          uci set network.@device[-1].name='wan.3196'
+          uci add network device >/dev/null
+          uci set network.@device[-1].type='8021q'
+          uci set network.@device[-1].ifname='wan'
+          uci set network.@device[-1].vid='3197'
+          uci set network.@device[-1].name='wan.3197'
+          uci set network.IPTV=interface
+          uci set network.IPTV.proto='static'
+          uci set network.IPTV.device='wan.3197'
+          uci set network.IPTV.ipaddr='192.168.1.5'
+          uci set network.IPTV.netmask='255.255.255.0'
+          uci set network.IPTV.gateway='192.168.1.1'
+          uci set network.IPTV.metric='110'
+          uci add network route >/dev/null
+          uci set network.@route[-1].interface='lan'
+          uci set network.@route[-1].target='192.168.6.0/24'
+          uci set network.@route[-1].gateway='192.168.31.150'
+          uci commit network
+          uci set dhcp.lan.ra='server'
+          uci set dhcp.lan.dhcpv6='server'
+          uci set dhcp.lan.ra_mtu='1492'
+          uci commit dhcp
+          uci set firewall.@defaults[0].fullcone='1'
+          uci commit firewall
+          uci set wireless.radio0.channel='1'
+          uci set wireless.radio0.htmode='HT20'
+          uci set wireless.radio0.country='CN'
+          uci set wireless.radio0.disabled='0'
+          uci set wireless.default_radio0.ssid='AC2100'
+          uci set wireless.default_radio0.encryption='psk-mixed'
+          uci set wireless.default_radio0.disabled='0'
+          uci set wireless.radio1.channel='36'
+          uci set wireless.radio1.htmode='HE80'
+          uci set wireless.radio1.country='CN'
+          uci set wireless.radio1.txpower='20'
+          uci set wireless.radio1.disabled='0'
+          uci set wireless.default_radio1.ssid='AC2100-5G'
+          uci set wireless.default_radio1.encryption='psk-mixed'
+          uci set wireless.default_radio1.disabled='0'
+          uci commit wireless
+          uci set system.@system[0].zonename='Asia/Shanghai'
+          uci commit system
+          exit 0
+          HOME_EOF
           if [ "${{ inputs.acc }}" = "hw" ]; then
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=1\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
           elif [ "${{ inputs.acc }}" = "sw" ]; then
