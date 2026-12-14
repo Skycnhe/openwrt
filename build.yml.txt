@@ -142,6 +142,8 @@ jobs:
             mkdir -p /tmp/lucky && cd /tmp/lucky
             for u in https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/lucky_2.19.4_Openwrt_arm64.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-app-lucky_2.2.2-r1_all.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-i18n-lucky-zh-cn_25.051.13443.e78d498_all.ipk; do curl -LO $u; done
             for f in *.ipk; do tar -xzf $f ./data.tar.gz && tar -xzf data.tar.gz -C $GITHUB_WORKSPACE/files/ && rm -f data.tar.gz; done
+            mkdir -p $GITHUB_WORKSPACE/files/www/luci-static/resources/view
+            printf '%s\n' "'use strict';" "'require view';" "'require uci';" "return view.extend({ load: function() { return uci.load('lucky'); }, render: function() { var port = uci.get('lucky', 'lucky', 'port') || '16601'; var url = 'http://' + window.location.hostname + ':' + port; return E('div', { 'class': 'cbi-map' }, [ E('h2', {}, 'Lucky'), E('p', {}, [ E('a', { 'href': url, 'target': '_blank', 'class': 'btn cbi-button-action' }, '打开 Lucky 后台 (' + url + ')') ]) ]); } });" > $GITHUB_WORKSPACE/files/www/luci-static/resources/view/lucky.js
             cd $GITHUB_WORKSPACE
           fi
           if [ "${{ inputs.acc }}" = "hw" ]; then
