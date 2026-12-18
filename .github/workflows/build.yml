@@ -8,7 +8,7 @@ on:
         options: [both, official, "237"]
         default: both
       kernel:
-        description: 内核 (stable=25.12.2(6.12内核) / latest=SNAPSHOT)
+        description: 内核 (stable=25.12-SNAPSHOT(6.12新补丁) / latest=SNAPSHOT)
         type: choice
         options: [latest, stable]
         default: stable
@@ -51,7 +51,7 @@ jobs:
           if [ "${{ inputs.kernel }}" = "latest" ]; then
             URL=https://downloads.immortalwrt.org/snapshots/targets/mediatek/filogic/immortalwrt-imagebuilder-mediatek-filogic.Linux-x86_64.tar.zst
           else
-            URL=https://downloads.immortalwrt.org/releases/25.12.2/targets/mediatek/filogic/immortalwrt-imagebuilder-25.12.2-mediatek-filogic.Linux-x86_64.tar.zst
+            URL=https://downloads.immortalwrt.org/releases/25.12-SNAPSHOT/targets/mediatek/filogic/immortalwrt-imagebuilder-25.12-SNAPSHOT-mediatek-filogic.Linux-x86_64.tar.zst
           fi
           curl -LO $URL
           tar --zstd -xf immortalwrt-imagebuilder-*.tar.zst
@@ -69,7 +69,7 @@ jobs:
           esac
           echo "PKGS=$PKGS" >> $GITHUB_ENV
           mkdir -p files/etc/uci-defaults files/lib/firmware/mediatek
-          # 25.12.2 kmod-mt7981-firmware 缺 eeprom fallback, 无此文件 mt76 探不到射频/5G不广播
+          # 25.12 kmod-mt7981-firmware 缺 eeprom fallback, 无此文件 mt76 探不到射频/5G不广播
           curl -L -o files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin https://raw.githubusercontent.com/openwrt/mt76/master/firmware/mt7981_eeprom_mt7976_dbdc.bin
           echo "97238e2228897a7388370604cbe7175e0bfa0cc35f562b64330b12c1aaeeb751  files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin" | sha256sum -c -
           # 开机30秒重启5G射频, 治默认校准下5G不发包
