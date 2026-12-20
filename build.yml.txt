@@ -55,9 +55,16 @@ jobs:
           git clone --depth 1 -b $BRANCH https://github.com/immortalwrt/immortalwrt.git openwrt
           cd openwrt
           if [ "${{ inputs.kernel }}" = "stable" ]; then
-            # 上游6.12.123已发布, ImmortalWrt源码还停在.121, 手动抬内核版本+校验和
-            sed -i 's/^LINUX_VERSION-6.12 = .*/LINUX_VERSION-6.12 = .123/' target/linux/generic/kernel-6.12
-            sed -i 's/^LINUX_KERNEL_HASH-6.12\..*/LINUX_KERNEL_HASH-6.12.123 = 392e4f76ff9c70efabf4dc6d35ed340934b8b8c58e1c02fe8e19c53d842d37d5/' target/linux/generic/kernel-6.12
+            # 自动拉取kernel.org最新6.12.x, 比源码新才抬版本+校验和
+            LATEST=$(curl -s https://www.kernel.org/releases.json | python3 -c "import json,sys; print([r['version'] for r in json.load(sys.stdin)['releases'] if r['version'].startswith('6.12.')][0])")
+            CUR=".$(echo $LATEST | cut -d. -f3)"
+            SRC=$(grep '^LINUX_VERSION-6.12' target/linux/generic/kernel-6.12 | grep -o '\.[0-9]*$')
+            echo "kernel.org latest 6.12: $LATEST, source: 6.12$SRC"
+            if [ "${CUR#.}" -gt "${SRC#.}" ]; then
+              HASH=$(curl -s https://cdn.kernel.org/pub/linux/kernel/v6.x/sha256sums.asc | grep "linux-$LATEST.tar.xz" | cut -d' ' -f1)
+              sed -i "s/^LINUX_VERSION-6.12 = .*/LINUX_VERSION-6.12 = $CUR/" target/linux/generic/kernel-6.12
+              sed -i "s/^LINUX_KERNEL_HASH-6.12\..*/LINUX_KERNEL_HASH-$LATEST = $HASH/" target/linux/generic/kernel-6.12
+            fi
             grep -E 'LINUX_VERSION-6.12|LINUX_KERNEL_HASH-6.12' target/linux/generic/kernel-6.12
             # 6.12.122上游改了b53参数名(mac->addr), ImmortalWrt的610-613 b53 backport系列打不上;
             # b53是博通交换芯片驱动, MT7981用不到, 整组去掉用原版驱动
