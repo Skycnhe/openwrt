@@ -82,6 +82,14 @@ jobs:
           # 25.12 kmod-mt7981-firmware 缺 eeprom fallback, 无此文件 mt76 探不到射频/5G不广播
           curl -L -o files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin https://raw.githubusercontent.com/openwrt/mt76/master/firmware/mt7981_eeprom_mt7976_dbdc.bin
           echo "97238e2228897a7388370604cbe7175e0bfa0cc35f562b64330b12c1aaeeb751  files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin" | sha256sum -c -
+          # 237的U-Boot读kernel卷, 固件默认platform.sh却只认FIT会刷不进去/内核不更新;
+          # 237版把jcg从FIT名单删掉, sysupgrade走nand tar写入(bin直接刷)
+          if [ "${{ matrix.variant }}" = "237" ]; then
+            mkdir -p files/lib/upgrade
+            cp openwrt/target/linux/mediatek/filogic/base-files/lib/upgrade/platform.sh files/lib/upgrade/platform.sh
+            sed -i '/jcg,q30-pro/d' files/lib/upgrade/platform.sh
+            grep -c jcg files/lib/upgrade/platform.sh || true
+          fi
           # 开机30秒重启5G射频, 治默认校准下5G不发包
           printf '#!/bin/sh\n(sleep 30; wifi down radio1; sleep 2; wifi up radio1) &\nexit 0\n' > files/etc/rc.local
           chmod +x files/etc/rc.local
