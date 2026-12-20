@@ -1,0 +1,29 @@
+name: Check new 6.12 kernel
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare kernel version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LATEST=$(curl -s https://www.kernel.org/releases.json | python3 -c "import json,sys; print([r['version'] for r in json.load(sys.stdin)['releases'] if r['version'].startswith('6.12.')][0])")
+          BUILT=$(cat kernel-version.txt 2>/dev/null || echo 6.12.0)
+          echo "kernel.org latest: $LATEST, last built: $BUILT"
+          if [ "$LATEST" != "$BUILT" ]; then
+            gh workflow run build.yml -f variant=both -f kernel=stable -f plugins=full -f theme=vantage -f acc=hw
+            echo "$LATEST" > kernel-version.txt
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            git add kernel-version.txt
+            git commit -m "kernel $LATEST, auto build triggered"
+            git push
+          fi
