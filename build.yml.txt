@@ -1,11 +1,11 @@
-name: Build Q30 PRO firmware
+name: Build firmware (Q30 PRO / Redmi AC2100)
 on:
   workflow_dispatch:
     inputs:
       variant:
-        description: 布局 (official=官方U-Boot / 237=大分区)
+        description: 设备/布局 (official/237=Q30 PRO / ac2100=红米AC2100无插件 / all=全部)
         type: choice
-        options: [both, official, "237"]
+        options: [both, official, "237", ac2100, all]
         default: both
       kernel:
         description: 内核 (stable=源码编译6.12.123 / latest=源码master 6.18)
@@ -38,15 +38,23 @@ jobs:
         include:
           - variant: official
             device: jcg_q30-pro
+            target: mediatek
+            subtarget: filogic
           - variant: "237"
             device: jcg_q30-pro
+            target: mediatek
+            subtarget: filogic
+          - variant: ac2100
+            device: xiaomi_redmi-router-ac2100
+            target: ramips
+            subtarget: mt7621
     steps:
       - uses: actions/checkout@v4
       - name: Skip if not selected
-        if: inputs.variant != 'both' && inputs.variant != matrix.variant
+        if: inputs.variant != 'all' && inputs.variant != matrix.variant && !(inputs.variant == 'both' && matrix.variant != 'ac2100')
         run: echo "skip ${{ matrix.variant }}"
       - name: Clone source and feeds
-        if: inputs.variant == 'both' || inputs.variant == matrix.variant
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get update -qq
@@ -73,10 +81,11 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
       - name: Assemble packages
-        if: inputs.variant == 'both' || inputs.variant == matrix.variant
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
         run: |
           PKGS="luci luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn luci-i18n-package-manager-zh-cn"
-          case "${{ inputs.plugins }}" in
+          PLUGINS="${{ inputs.plugins }}"; if [ "${{ matrix.variant }}" = "ac2100" ]; then PLUGINS=none; fi
+          case "$PLUGINS" in
             full) PKGS="$PKGS luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box luci-app-msd_lite luci-i18n-msd_lite-zh-cn" ;;
             lite) PKGS="$PKGS luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box" ;;
           esac
@@ -86,6 +95,7 @@ jobs:
           esac
           echo "PKGS=$PKGS" >> $GITHUB_ENV
           mkdir -p files/etc/uci-defaults files/lib/firmware/mediatek
+          if [ "${{ matrix.variant }}" != "ac2100" ]; then
           # 25.12 kmod-mt7981-firmware 缺 eeprom fallback, 无此文件 mt76 探不到射频/5G不广播
           curl -L -o files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin https://raw.githubusercontent.com/openwrt/mt76/master/firmware/mt7981_eeprom_mt7976_dbdc.bin
           echo "97238e2228897a7388370604cbe7175e0bfa0cc35f562b64330b12c1aaeeb751  files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin" | sha256sum -c -
@@ -100,6 +110,7 @@ jobs:
           # 开机30秒重启5G射频, 治默认校准下5G不发包
           printf '#!/bin/sh\n(sleep 30; wifi down radio1; sleep 2; wifi up radio1) &\nexit 0\n' > files/etc/rc.local
           chmod +x files/etc/rc.local
+          fi
           # 家里主路由默认设置(仅official, 237不用; 不含宽带账号密码/WiFi密码)
           if [ "${{ matrix.variant }}" = "official" ]; then
           cat > files/etc/uci-defaults/98-home <<'HOME_EOF'
@@ -163,7 +174,7 @@ jobs:
           HOME_EOF
           fi
           # Lucky不在25.12源里, 从gdy666 release下ipk解包进固件(full插件档)
-          if [ "${{ inputs.plugins }}" = "full" ]; then
+          if [ "$PLUGINS" = "full" ]; then
             mkdir -p /tmp/lucky && cd /tmp/lucky
             for u in https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/lucky_2.19.4_Openwrt_arm64.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-app-lucky_2.2.2-r1_all.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-i18n-lucky-zh-cn_25.051.13443.e78d498_all.ipk; do curl -LO $u; done
             for f in *.ipk; do tar -xzf $f ./data.tar.gz && tar -xzf data.tar.gz -C $GITHUB_WORKSPACE/files/ && rm -f data.tar.gz; done
@@ -177,30 +188,31 @@ jobs:
             ls openwrt/package/vantage/luci-theme-vantage/Makefile openwrt/package/vantage/luci-app-vantage/Makefile
             printf '#!/bin/sh\nuci set luci.main.mediaurlbase=/luci-static/vantage\nuci commit luci\n' > files/etc/uci-defaults/97-vantage
           fi
-          if [ "${{ inputs.acc }}" = "hw" ]; then
+          ACC="${{ inputs.acc }}"; if [ "${{ matrix.variant }}" = "ac2100" ] && [ "$ACC" = "hw" ]; then ACC=sw; fi
+          if [ "$ACC" = "hw" ]; then
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=1\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
-          elif [ "${{ inputs.acc }}" = "sw" ]; then
+          elif [ "$ACC" = "sw" ]; then
             printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=0\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
           fi
       - name: Build
-        if: inputs.variant == 'both' || inputs.variant == matrix.variant
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
         run: |
           cp -r files openwrt/files
           cd openwrt
           {
-            echo "CONFIG_TARGET_mediatek=y"
-            echo "CONFIG_TARGET_mediatek_filogic=y"
-            echo "CONFIG_TARGET_mediatek_filogic_DEVICE_${{ matrix.device }}=y"
+            echo "CONFIG_TARGET_${{ matrix.target }}=y"
+            echo "CONFIG_TARGET_${{ matrix.target }}_${{ matrix.subtarget }}=y"
+            echo "CONFIG_TARGET_${{ matrix.target }}_${{ matrix.subtarget }}_DEVICE_${{ matrix.device }}=y"
             for p in $PKGS; do echo "CONFIG_PACKAGE_$p=y"; done
           } > .config
           make defconfig
-          grep -E '^CONFIG_LINUX_6_|^CONFIG_TARGET_mediatek_filogic_DEVICE' .config || true
+          grep -E '^CONFIG_LINUX_6_|^CONFIG_TARGET_.*_DEVICE_' .config || true
           make download -j8
           make -j$(nproc) || make -j1 V=s
-          ls -la bin/targets/mediatek/filogic/*sysupgrade*
-          for f in bin/targets/mediatek/filogic/*sysupgrade.itb; do mv "$f" "${f%.itb}-${{ matrix.variant }}.itb"; done
+          ls -la bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*sysupgrade*
+          for f in bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*sysupgrade.itb; do [ -e "$f" ] && mv "$f" "${f%.itb}-${{ matrix.variant }}.itb"; done; true
           if [ "${{ matrix.variant }}" = "237" ]; then
-            ITB=$(ls bin/targets/mediatek/filogic/*-237.itb)
+            ITB=$(ls bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*-237.itb)
             mkdir -p /tmp/sysupgrade-jcg_q30-pro
             echo "BOARD=jcg_q30-pro" > /tmp/sysupgrade-jcg_q30-pro/CONTROL
             cp "$ITB" /tmp/sysupgrade-jcg_q30-pro/kernel
@@ -210,12 +222,12 @@ jobs:
             rm "$ITB"
           fi
       - name: Publish release
-        if: inputs.variant == 'both' || inputs.variant == matrix.variant
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: q30-pro-${{ matrix.variant }}-${{ github.run_number }}
-          name: Q30 PRO ${{ matrix.variant }} ${{ inputs.kernel }} run ${{ github.run_number }}
+          tag_name: ${{ matrix.variant == 'ac2100' && 'redmi-ac2100' || 'q30-pro' }}-${{ matrix.variant }}-${{ github.run_number }}
+          name: ${{ matrix.variant }} ${{ inputs.kernel }} run ${{ github.run_number }}
           body: |
-            布局: ${{ matrix.variant }} (official=官方U-Boot / 237=大分区, 刷错会砖)
+            设备/布局: ${{ matrix.variant }} (official=Q30官方U-Boot / 237=Q30大分区 / ac2100=红米AC2100无插件, 刷错会砖)
             内核: ${{ inputs.kernel }} / 插件: ${{ inputs.plugins }} / 主题: ${{ inputs.theme }} / ACC: ${{ inputs.acc }}
-          files: openwrt/bin/targets/mediatek/filogic/*sysupgrade*
+          files: openwrt/bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*sysupgrade*
