@@ -116,12 +116,32 @@ jobs:
           fn='''
           q30_237_do_upgrade() {
           	local tar_file="$1"
+          	local img=/tmp/q30fit/sysupgrade-jcg_q30-pro/kernel
           	mkdir -p /tmp/q30fit
-          	tar -xf "$tar_file" -C /tmp/q30fit sysupgrade-jcg_q30-pro/kernel 2>/dev/null
+          	if ! tar -xf "$tar_file" -C /tmp/q30fit sysupgrade-jcg_q30-pro/kernel 2>/dev/null || [ ! -s "$img" ]; then
+          		echo "q30-237: cannot extract FIT image, abort upgrade"
+          		return 1
+          	fi
           	local ubidev="$(nand_attach_ubi ubi)"
           	local vol="$(nand_find_volume "$ubidev" fit)"
-          	if [ -n "$vol" ] && [ -s /tmp/q30fit/sysupgrade-jcg_q30-pro/kernel ]; then
-          		ubiupdatevol "/dev/$vol" /tmp/q30fit/sysupgrade-jcg_q30-pro/kernel
+          	if [ -z "$vol" ]; then
+          		echo "q30-237: fit volume not found, abort upgrade"
+          		return 1
+          	fi
+          	local img_size="$(wc -c < "$img")"
+          	local vol_size="$(cat /sys/class/ubi/$vol/data_bytes 2>/dev/null)"
+          	local rdvol="$(nand_find_volume "$ubidev" rootfs_data)"
+          	[ -n "$rdvol" ] && ubirmvol "/dev/$ubidev" -N rootfs_data
+          	if [ -n "$vol_size" ] && [ "$img_size" -gt "$vol_size" ]; then
+          		echo "q30-237: FIT $img_size > fit volume $vol_size, resizing"
+          		if ! ubirsvol "/dev/$ubidev" -N fit -s "$img_size"; then
+          			echo "q30-237: fit volume resize failed, abort upgrade"
+          			return 1
+          		fi
+          	fi
+          	if ! ubiupdatevol "/dev/$vol" "$img"; then
+          		echo "q30-237: writing fit volume failed, abort upgrade"
+          		return 1
           	fi
           	nand_do_upgrade "$tar_file"
           }
