@@ -1,0 +1,279 @@
+name: Build firmware (Q30 PRO / Redmi AC2100)
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 设备/布局 (official/237=Q30 PRO / ac2100=红米AC2100无插件 / all=全部)
+        type: choice
+        options: [both, official, "237", ac2100, all]
+        default: both
+      kernel:
+        description: 内核 (stable=源码编译6.12.123 / latest=源码master 6.18)
+        type: choice
+        options: [latest, stable]
+        default: stable
+      plugins:
+        description: 插件 (full=全套 / lite=精简 / none=纯净)
+        type: choice
+        options: [full, lite, none]
+        default: full
+      theme:
+        description: 主题
+        type: choice
+        options: [vantage, argon, bootstrap]
+        default: vantage
+      acc:
+        description: ACC加速 (hw=硬件卸载 / sw=软件卸载 / off=关)
+        type: choice
+        options: [hw, sw, "off"]
+        default: hw
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: official
+            device: jcg_q30-pro
+            target: mediatek
+            subtarget: filogic
+          - variant: "237"
+            device: jcg_q30-pro
+            target: mediatek
+            subtarget: filogic
+          - variant: ac2100
+            device: xiaomi_redmi-router-ac2100
+            target: ramips
+            subtarget: mt7621
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if not selected
+        if: inputs.variant != 'all' && inputs.variant != matrix.variant && !(inputs.variant == 'both' && matrix.variant != 'ac2100')
+        run: echo "skip ${{ matrix.variant }}"
+      - name: Clone source and feeds
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev file wget curl zstd python3-pyelftools libelf-dev u-boot-tools
+          if [ "${{ inputs.kernel }}" = "latest" ]; then BRANCH=master; else BRANCH=openwrt-25.12; fi
+          git clone --depth 1 -b $BRANCH https://github.com/immortalwrt/immortalwrt.git openwrt
+          cd openwrt
+          if [ "${{ inputs.kernel }}" = "stable" ]; then
+            # 自动拉取kernel.org最新6.12.x, 比源码新才抬版本+校验和
+            LATEST=$(curl -s https://www.kernel.org/releases.json | python3 -c "import json,sys; print([r['version'] for r in json.load(sys.stdin)['releases'] if r['version'].startswith('6.12.')][0])")
+            CUR=".$(echo $LATEST | cut -d. -f3)"
+            SRC=$(grep '^LINUX_VERSION-6.12' target/linux/generic/kernel-6.12 | grep -o '\.[0-9]*$')
+            echo "kernel.org latest 6.12: $LATEST, source: 6.12$SRC"
+            if [ "${CUR#.}" -gt "${SRC#.}" ]; then
+              HASH=$(curl -s https://cdn.kernel.org/pub/linux/kernel/v6.x/sha256sums.asc | grep "linux-$LATEST.tar.xz" | cut -d' ' -f1)
+              sed -i "s/^LINUX_VERSION-6.12 = .*/LINUX_VERSION-6.12 = $CUR/" target/linux/generic/kernel-6.12
+              sed -i "s/^LINUX_KERNEL_HASH-6.12\..*/LINUX_KERNEL_HASH-$LATEST = $HASH/" target/linux/generic/kernel-6.12
+            fi
+            grep -E 'LINUX_VERSION-6.12|LINUX_KERNEL_HASH-6.12' target/linux/generic/kernel-6.12
+            # 6.12.122上游改了b53参数名(mac->addr), ImmortalWrt的610-613 b53 backport系列打不上;
+            # b53是博通交换芯片驱动, MT7981用不到, 整组去掉用原版驱动
+            rm -f target/linux/generic/backport-6.12/61[0-3]-*.patch
+          fi
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+      - name: Assemble packages
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
+        run: |
+          PKGS="luci luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn luci-i18n-package-manager-zh-cn"
+          PLUGINS="${{ inputs.plugins }}"; if [ "${{ matrix.variant }}" = "ac2100" ]; then PLUGINS=none; fi
+          case "$PLUGINS" in
+            full) PKGS="$PKGS luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box luci-app-msd_lite luci-i18n-msd_lite-zh-cn" ;;
+            lite) PKGS="$PKGS luci-app-homeproxy luci-i18n-homeproxy-zh-cn sing-box" ;;
+          esac
+          case "${{ inputs.theme }}" in
+            vantage) PKGS="$PKGS luci-theme-vantage luci-app-vantage luci-i18n-vantage-zh-cn luci-i18n-vantage-theme-zh-cn" ;;
+            argon) PKGS="$PKGS luci-theme-argon luci-app-argon-config luci-i18n-argon-config-zh-cn" ;;
+          esac
+          echo "PKGS=$PKGS" >> $GITHUB_ENV
+          mkdir -p files/etc/uci-defaults files/lib/firmware/mediatek
+          if [ "${{ matrix.variant }}" != "ac2100" ]; then
+          # 25.12 kmod-mt7981-firmware 缺 eeprom fallback, 无此文件 mt76 探不到射频/5G不广播
+          curl -L -o files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin https://raw.githubusercontent.com/openwrt/mt76/master/firmware/mt7981_eeprom_mt7976_dbdc.bin
+          echo "97238e2228897a7388370604cbe7175e0bfa0cc35f562b64330b12c1aaeeb751  files/lib/firmware/mediatek/mt7981_eeprom_mt7976_dbdc.bin" | sha256sum -c -
+          # 237的U-Boot内核读kernel卷, rootfs读fit卷(root=/dev/fit0);
+          # nand tar只写kernel+rootfs卷不写fit卷, 升内核时rootfs还是旧的导致驱动对不上;
+          # 237版: check名单删jcg让bin过校验, do_upgrade换自定义函数先写fit卷再nand tar
+          if [ "${{ matrix.variant }}" = "237" ]; then
+            mkdir -p files/lib/upgrade
+            cp openwrt/target/linux/mediatek/filogic/base-files/lib/upgrade/platform.sh files/lib/upgrade/platform.sh
+            python3 - <<'PYEOF'
+          import re
+          p='files/lib/upgrade/platform.sh'
+          s=open(p).read()
+          # 只删platform_check_image名单里的jcg(第二处), do_upgrade名单保留
+          parts=s.split('jcg,q30-pro|\\\n')
+          assert len(parts)==3, len(parts)
+          s=parts[0]+'jcg,q30-pro|\\\n'+parts[1]+parts[2]
+          fn='''
+          q30_237_do_upgrade() {
+          	local tar_file="$1"
+          	local img=/tmp/q30fit/sysupgrade-jcg_q30-pro/kernel
+          	mkdir -p /tmp/q30fit
+          	if ! tar -xf "$tar_file" -C /tmp/q30fit sysupgrade-jcg_q30-pro/kernel 2>/dev/null || [ ! -s "$img" ]; then
+          		echo "q30-237: cannot extract FIT image, abort upgrade"
+          		return 1
+          	fi
+          	local ubidev="$(nand_attach_ubi ubi)"
+          	local vol="$(nand_find_volume "$ubidev" fit)"
+          	if [ -z "$vol" ]; then
+          		echo "q30-237: fit volume not found, abort upgrade"
+          		return 1
+          	fi
+          	local img_size="$(wc -c < "$img")"
+          	local vol_size="$(cat /sys/class/ubi/$vol/data_bytes 2>/dev/null)"
+          	local rdvol="$(nand_find_volume "$ubidev" rootfs_data)"
+          	[ -n "$rdvol" ] && ubirmvol "/dev/$ubidev" -N rootfs_data
+          	if [ -n "$vol_size" ] && [ "$img_size" -gt "$vol_size" ]; then
+          		echo "q30-237: FIT $img_size > fit volume $vol_size, resizing"
+          		if ! ubirsvol "/dev/$ubidev" -N fit -s "$img_size"; then
+          			echo "q30-237: fit volume resize failed, abort upgrade"
+          			return 1
+          		fi
+          	fi
+          	if ! ubiupdatevol "/dev/$vol" "$img"; then
+          		echo "q30-237: writing fit volume failed, abort upgrade"
+          		return 1
+          	fi
+          	nand_do_upgrade "$tar_file"
+          }
+          '''
+          s=s.replace('platform_do_upgrade() {', fn+'\nplatform_do_upgrade() {',1)
+          s=s.replace('fit_do_upgrade "$1"','q30_237_do_upgrade "$1"',1)
+          open(p,'w').write(s)
+          PYEOF
+            grep -c jcg files/lib/upgrade/platform.sh
+            grep -n q30_237_do_upgrade files/lib/upgrade/platform.sh
+          fi
+          # 开机30秒重启5G射频, 治默认校准下5G不发包
+          printf '#!/bin/sh\n(sleep 30; wifi down radio1; sleep 2; wifi up radio1) &\nexit 0\n' > files/etc/rc.local
+          chmod +x files/etc/rc.local
+          fi
+          # 家里主路由默认设置(仅official, 237不用; 不含宽带账号密码/WiFi密码)
+          if [ "${{ matrix.variant }}" = "official" ]; then
+          cat > files/etc/uci-defaults/98-home <<'HOME_EOF'
+          #!/bin/sh
+          uci set network.lan.ipaddr='192.168.31.1/24'
+          uci set network.lan.ip6assign='64'
+          uci set network.wan.device='wan.3196'
+          uci set network.wan.proto='pppoe'
+          uci set network.wan.ipv6='auto'
+          uci set network.wan6.device='wan.3196'
+          uci set network.wan6.reqprefix='64'
+          uci add network device >/dev/null
+          uci set network.@device[-1].type='8021q'
+          uci set network.@device[-1].ifname='wan'
+          uci set network.@device[-1].vid='3196'
+          uci set network.@device[-1].name='wan.3196'
+          uci add network device >/dev/null
+          uci set network.@device[-1].type='8021q'
+          uci set network.@device[-1].ifname='wan'
+          uci set network.@device[-1].vid='3197'
+          uci set network.@device[-1].name='wan.3197'
+          uci set network.IPTV=interface
+          uci set network.IPTV.proto='static'
+          uci set network.IPTV.device='wan.3197'
+          uci set network.IPTV.ipaddr='192.168.1.5'
+          uci set network.IPTV.netmask='255.255.255.0'
+          uci set network.IPTV.gateway='192.168.1.1'
+          uci set network.IPTV.metric='110'
+          uci add network route >/dev/null
+          uci set network.@route[-1].interface='lan'
+          uci set network.@route[-1].target='192.168.6.0/24'
+          uci set network.@route[-1].gateway='192.168.31.150'
+          uci commit network
+          uci set dhcp.lan.ra='server'
+          uci set dhcp.lan.dhcpv6='server'
+          uci set dhcp.lan.ra_mtu='1492'
+          uci commit dhcp
+          uci set firewall.@defaults[0].fullcone='1'
+          uci commit firewall
+          uci set wireless.radio0.channel='1'
+          uci set wireless.radio0.htmode='HT20'
+          uci set wireless.radio0.country='CN'
+          uci set wireless.radio0.disabled='0'
+          uci set wireless.default_radio0.ssid='AC2100'
+          uci set wireless.default_radio0.encryption='none'
+          uci set wireless.default_radio0.disabled='0'
+          uci set wireless.radio1.channel='36'
+          uci set wireless.radio1.htmode='HE80'
+          uci set wireless.radio1.country='CN'
+          uci set wireless.radio1.txpower='20'
+          uci set wireless.radio1.disabled='0'
+          uci set wireless.default_radio1.ssid='AC2100-5G'
+          uci set wireless.default_radio1.encryption='none'
+          uci set wireless.default_radio1.disabled='0'
+          uci commit wireless
+          uci set system.@system[0].zonename='Asia/Shanghai'
+          uci set luci.main.lang='zh_cn'
+          uci commit luci
+          uci commit system
+          exit 0
+          HOME_EOF
+          fi
+          # Lucky不在25.12源里, 从gdy666 release下ipk解包进固件(full插件档)
+          if [ "$PLUGINS" = "full" ]; then
+            mkdir -p /tmp/lucky && cd /tmp/lucky
+            for u in https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/lucky_2.19.4_Openwrt_arm64.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-app-lucky_2.2.2-r1_all.ipk https://github.com/gdy666/luci-app-lucky/releases/download/v2.19.5/luci-i18n-lucky-zh-cn_25.051.13443.e78d498_all.ipk; do curl -LO $u; done
+            for f in *.ipk; do tar -xzf $f ./data.tar.gz && tar -xzf data.tar.gz -C $GITHUB_WORKSPACE/files/ && rm -f data.tar.gz; done
+            mkdir -p $GITHUB_WORKSPACE/files/www/luci-static/resources/view
+            printf '%s\n' "'use strict';" "'require view';" "'require uci';" "return view.extend({ load: function() { return uci.load('lucky'); }, render: function() { var port = uci.get('lucky', 'lucky', 'port') || '16601'; var url = 'http://' + window.location.hostname + ':' + port; return E('div', { 'class': 'cbi-map' }, [ E('h2', {}, 'Lucky'), E('p', {}, [ E('a', { 'href': url, 'target': '_blank', 'class': 'btn cbi-button-action' }, '打开 Lucky 后台 (' + url + ')') ]) ]); } });" > $GITHUB_WORKSPACE/files/www/luci-static/resources/view/lucky.js
+            cd $GITHUB_WORKSPACE
+          fi
+          # Vantage主题+app+中文: apk是v3格式tar解不开, 改源码编入
+          if [ "${{ inputs.theme }}" = "vantage" ]; then
+            git clone --depth 1 https://github.com/anothaDev/luci-theme-vantage openwrt/package/vantage
+            ls openwrt/package/vantage/luci-theme-vantage/Makefile openwrt/package/vantage/luci-app-vantage/Makefile
+            printf '#!/bin/sh\nuci set luci.main.mediaurlbase=/luci-static/vantage\nuci commit luci\n' > files/etc/uci-defaults/97-vantage
+          fi
+          ACC="${{ inputs.acc }}"; if [ "${{ matrix.variant }}" = "ac2100" ] && [ "$ACC" = "hw" ]; then ACC=sw; fi
+          if [ "$ACC" = "hw" ]; then
+            printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=1\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
+          elif [ "$ACC" = "sw" ]; then
+            printf '#!/bin/sh\nuci set firewall.@defaults[0].flow_offloading=1\nuci set firewall.@defaults[0].flow_offloading_hw=0\nuci commit firewall\n' > files/etc/uci-defaults/99-acc
+          fi
+      - name: Build
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
+        run: |
+          cp -r files openwrt/files
+          cd openwrt
+          {
+            echo "CONFIG_TARGET_${{ matrix.target }}=y"
+            echo "CONFIG_TARGET_${{ matrix.target }}_${{ matrix.subtarget }}=y"
+            echo "CONFIG_TARGET_${{ matrix.target }}_${{ matrix.subtarget }}_DEVICE_${{ matrix.device }}=y"
+            for p in $PKGS; do echo "CONFIG_PACKAGE_$p=y"; done
+          } > .config
+          make defconfig
+          grep -E '^CONFIG_LINUX_6_|^CONFIG_TARGET_.*_DEVICE_' .config || true
+          make download -j8
+          make -j$(nproc) || make -j1 V=s
+          ls -la bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*sysupgrade*
+          for f in bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*sysupgrade.itb; do [ -e "$f" ] && mv "$f" "${f%.itb}-${{ matrix.variant }}.itb"; done; true
+          if [ "${{ matrix.variant }}" = "237" ]; then
+            ITB=$(ls bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*-237.itb)
+            mkdir -p /tmp/sysupgrade-jcg_q30-pro
+            echo "BOARD=jcg_q30-pro" > /tmp/sysupgrade-jcg_q30-pro/CONTROL
+            cp "$ITB" /tmp/sysupgrade-jcg_q30-pro/kernel
+            dumpimage -T flat_dt -p 2 -o /tmp/sysupgrade-jcg_q30-pro/root "$ITB"
+            ls -la /tmp/sysupgrade-jcg_q30-pro/
+            tar -cf "${ITB%.itb}.bin" -C /tmp sysupgrade-jcg_q30-pro
+            rm "$ITB"
+          fi
+      - name: Publish release
+        if: inputs.variant == 'all' || inputs.variant == matrix.variant || (inputs.variant == 'both' && matrix.variant != 'ac2100')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ matrix.variant == 'ac2100' && 'redmi-ac2100' || 'q30-pro' }}-${{ matrix.variant }}-${{ github.run_number }}
+          name: ${{ matrix.variant }} ${{ inputs.kernel }} run ${{ github.run_number }}
+          body: |
+            设备/布局: ${{ matrix.variant }} (official=Q30官方U-Boot / 237=Q30大分区 / ac2100=红米AC2100无插件, 刷错会砖)
+            内核: ${{ inputs.kernel }} / 插件: ${{ inputs.plugins }} / 主题: ${{ inputs.theme }} / ACC: ${{ inputs.acc }}
+          files: openwrt/bin/targets/${{ matrix.target }}/${{ matrix.subtarget }}/*sysupgrade*
